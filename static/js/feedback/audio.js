@@ -1,0 +1,4 @@
+import {settings} from '../settings.js';
+let context,buffer;
+export function unlockAudio(){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;context ||= new Audio({latencyHint:'interactive'});context.resume().catch(()=>{});if(!buffer){buffer=context.createBuffer(1,Math.ceil(context.sampleRate*.035),context.sampleRate);const data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.sin(i/context.sampleRate*1800*Math.PI*2)*Math.exp(-i/(context.sampleRate*.006))}}
+export function tick(group='face'){if(!context||context.state!=='running'||!settings.volume)return;const source=context.createBufferSource(),gain=context.createGain();source.buffer=buffer;source.playbackRate.value=group==='dpad'?.7:group==='bumper'?.85:1;gain.gain.value=settings.volume*.3;source.connect(gain).connect(context.destination);source.onended=()=>{source.disconnect();gain.disconnect()};source.start()}

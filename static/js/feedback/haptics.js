@@ -1,0 +1,5 @@
+import {settings} from '../settings.js';
+let timer=null,iosLabel;
+export function press(duration=12){if(settings.haptics==='off')return;if(navigator.vibrate)navigator.vibrate(settings.haptics==='light'?Math.min(duration,12):duration);else{if(!iosLabel){const input=document.createElement('input');input.type='checkbox';input.setAttribute('switch','');input.id='haptic-switch';input.style.cssText='position:fixed;left:-100px';iosLabel=document.createElement('label');iosLabel.htmlFor=input.id;iosLabel.style.cssText='position:fixed;left:-100px';document.body.append(input,iosLabel)}iosLabel.click()}}
+export function pattern(value){if(settings.haptics!=='off'&&navigator.vibrate)navigator.vibrate(value)}
+export function rumble(l=0,s=0){clearInterval(timer);timer=null;if(!navigator.vibrate)return;navigator.vibrate(0);const strength=Math.max(l,s)*(settings.haptics==='light'?.5:1);if(!strength||settings.haptics==='off')return;const pulse=()=>navigator.vibrate([Math.max(1,Math.round(40*strength)),Math.max(1,Math.round(40*(1-strength)))]);pulse();timer=setInterval(pulse,40)}

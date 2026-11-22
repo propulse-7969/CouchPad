@@ -1,0 +1,8 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.9,<3
+vgamepad>=0.1; sys_platform == "win32"
+pynput>=1.7,<2
+qrcode>=8,<9
+cryptography>=43
+pytest>=8,<10

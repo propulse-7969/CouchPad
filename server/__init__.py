@@ -1,0 +1,1 @@
+"""CouchPad LAN controller server."""

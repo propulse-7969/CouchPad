@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#12151b"><title>CouchPad</title><link rel="manifest" href="/static/manifest.webmanifest"><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<header><strong>COUCH<span>PAD</span></strong><span id="status">● Offline</span><small id="latency">— ms</small><nav><button data-mode="gamepad" class="selected">Gamepad</button><button data-mode="media">Media</button><button data-mode="touchpad">Touchpad</button></nav><button id="settings-open" aria-label="Settings">⚙</button></header>
+<main id="gamepad" class="mode">
+ <section class="shoulders"><div class="trigger" data-trigger="LT"><span>LT</span><i></i></div><button data-button="LB">LB</button><div class="center"><button data-button="VIEW">▱</button><button data-button="GUIDE" aria-label="Home">⌂</button><button data-button="MENU">☰</button></div><button data-button="RB">RB</button><div class="trigger" data-trigger="RT"><span>RT</span><i></i></div></section>
+ <div class="stick left" data-stick="L"><div class="base"><div class="knob"></div></div><small>LEFT STICK</small></div>
+ <div id="dpad" aria-label="Directional pad"><span>▲</span><span>◀</span><span>●</span><span>▶</span><span>▼</span></div>
+ <div class="stick right" data-stick="R"><div class="base"><div class="knob"></div></div><small>RIGHT STICK</small></div>
+ <div id="face"><button data-button="Y">Y</button><button data-button="X">X</button><button data-button="B">B</button><button data-button="A">A</button></div>
+ <button class="stick-click left-click" data-button="LS">L3</button><button class="stick-click right-click" data-button="RS">R3</button><p class="hint">LOCAL WI-FI · YOUR COUCH, YOUR CONTROLLER</p>
+</main>
+<main id="media" class="mode" hidden><div class="media-grid"><button data-media="prev">⏮<small>Previous</small></button><button data-media="play_pause" class="play">⏯<small>Play / Pause</small></button><button data-media="next">⏭<small>Next</small></button><button data-media="vol_down">−<small>Volume</small></button><button data-media="mute">◌<small>Mute</small></button><button data-media="vol_up">+<small>Volume</small></button></div></main>
+<main id="touchpad" class="mode" hidden><div id="trackpad"><strong>Make yourself comfortable.</strong><p>Move with one finger · Scroll with two</p><small>Tap to click · Two-finger tap to right-click</small></div></main>
+<div id="splash" class="overlay"><div><p class="eyebrow">THE BEST SEAT IS YOURS</p><h1>Couch<span>Pad</span></h1><p>Your phone. Your games. No getting up.</p><button id="start">Tap to start →</button><p id="pair-warning"></p><small>iPhone: Add to Home Screen for a fullscreen experience.</small></div></div>
+<div id="reconnecting" class="overlay" hidden><div><h2 id="reconnect-message">Reconnecting…</h2><p>Controls are released while disconnected.</p><button id="retry">Try again</button></div></div>
+<div id="rotate" class="overlay"><div><h2>↻ Turn your phone</h2><p>CouchPad feels best in landscape.</p></div></div>
+<dialog id="settings"><form method="dialog"><h2>Make it yours <button aria-label="Close settings">×</button></h2><div id="settings-fields"></div><p><a id="debug-link" target="_blank" rel="noopener">Open controller monitor ↗</a></p></form></dialog>
+<script type="module" src="/static/js/main.js"></script></body></html>

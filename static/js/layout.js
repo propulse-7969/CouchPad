@@ -1,0 +1,1 @@
+export function initLayout(reset){window.addEventListener('resize',reset);window.addEventListener('orientationchange',reset);document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('dragstart',e=>e.preventDefault())}
