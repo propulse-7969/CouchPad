@@ -4,6 +4,33 @@ Turn your phone into an Xbox 360 controller, media remote, and touchpad over loc
 
 ## Install and run
 
+### Windows tray executable
+
+Double-click `dist\CouchPad.exe` after building. It starts the server and shows a pairing QR window. Scan it, then close that window to leave CouchPad running in the system tray. VS Code and PowerShell can both be closed. Double-click the tray icon to reopen pairing; right-click for the controller monitor, log folder, or **Exit CouchPad**. Exit stops the server and releases the controller. If the icon is hidden, open Windows' tray overflow arrow. Only one tray instance runs per Windows login session.
+
+The executable bundles Python, web assets, and application packages. ViGEmBus is still a separate Windows driver requirement; install it once using the regular setup below. No administrator privileges are needed to run CouchPad after driver installation. The tray launcher uses Windows' native notification APIs and Python's built-in Tk UI. It uses a standard application tray icon.
+
+Settings, certificates, and rotating logs live in `%LOCALAPPDATA%\CouchPad`, so the executable can be moved without losing configuration. The tray app reads its `config.json` there, separately from the development CLI's project-local configuration. Defaults create a fresh pairing token each launch. Phone disconnects during startup/shutdown are expected.
+
+Build on Windows using the approved build-only dependency, PyInstaller:
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements-build.txt
+.\build_exe.ps1
+```
+
+Output is a single `dist\CouchPad.exe` built with PyInstaller's windowless option. The build script and `.spec` are reproducible locally. The executable still runs the Python server; packaging removes the need to keep the editor or a console open. Startup takes a few seconds while the single-file bundle extracts. It is unsigned, so Windows may display an unknown-publisher warning.
+
+Optional launch arguments from a shortcut's Target field:
+
+```text
+"G:\remoteController\dist\CouchPad.exe" --backend mock
+"G:\remoteController\dist\CouchPad.exe" --port 9000 --host 192.168.1.25
+"G:\remoteController\dist\CouchPad.exe" --https
+```
+
+Packaged diagnostic (creates then removes a hidden native tray icon; no virtual controller or input injection): `CouchPad.exe --self-test <absolute-report-path>`. It checks bundled assets, native tray callbacks/lifecycle, Tk, Windows backend imports, real loopback HTTP/WebSocket input, and neutral shutdown.
+
 Use Python 3.11+ on Windows 10/11. From this folder:
 
 ```powershell

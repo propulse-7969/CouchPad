@@ -32,6 +32,8 @@ class VGamepadBackend(GamepadBackend):
         self.pad.register_notification(callback_function=notification)
 
     def close(self) -> None:
+        if getattr(self, '_closed', False): return
+        self._closed = True
         self.reset()
         if self.notification:
             self.pad.unregister_notification()
