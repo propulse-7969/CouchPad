@@ -2,11 +2,12 @@
 import json
 from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
+from .pairing import CODE_PATTERN
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra='forbid')
     port: int = Field(default=8765, ge=1, le=65535)
-    token: str | None = Field(default=None, min_length=8)
+    token: str | None = Field(default=None, pattern=CODE_PATTERN)  # fixed 6-character code; default: new each launch
     deadzone: float = Field(default=.08, ge=0, lt=1)
     timeout: float = Field(default=.5, ge=.1, le=2)
     mouse_sensitivity: float = Field(default=1, gt=0, le=10)

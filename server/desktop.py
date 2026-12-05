@@ -5,18 +5,19 @@ from logging.handlers import RotatingFileHandler
 import logging
 import os
 from pathlib import Path
-import secrets
 import sys
 import threading
 import time
 from urllib.parse import urlencode
 import webbrowser
 
-from .app import STATIC, create_app
+from .app import STATIC, ControllerLink, create_app
 from .config import Settings
 from .gamepad.mock_backend import MockBackend
 from .media import MediaController
 from .net import certificate, lan_ip
+from .pair_window import PairingWindow
+from .pairing import display, new_code, normalize
 
 
 def data_directory() -> Path:
@@ -36,6 +37,7 @@ def self_test(report: Path) -> None:
     from .win_tray import NotifyIconData
     assert (STATIC / 'index.html').is_file()
     assert (STATIC / 'js' / 'main.js').is_file()
+    assert (STATIC / 'couchpad.ico').is_file()
     assert qrcode.QRCode and vgamepad.VX360Gamepad
     root = tkinter.Tk()
     root.withdraw()
@@ -48,7 +50,14 @@ def self_test(report: Path) -> None:
         root.update()
         time.sleep(.01)
     assert invoked, 'Tray double-click callback was not delivered'
+    tray.set_tip('CouchPad — self-test')
     tray.close()
+    from .pair_window import PairingWindow
+    window = PairingWindow(root, code='ABC234', port=1, scheme='http', fallback_host='127.0.0.1', fixed_host=None,
+                           preview=True, link=ControllerLink(), icon_path=STATIC / 'couchpad.ico')
+    root.update()
+    assert window.exists() and window.logo is not None, 'Pairing window or its logo did not render'
+    window.close()
     root.destroy()
     import asyncio
     import socket
@@ -87,7 +96,7 @@ def self_test(report: Path) -> None:
     assert not worker.is_alive() and not backend.state.buttons
     report.write_text(json.dumps({'ok': True, 'frozen': bool(getattr(sys, 'frozen', False)),
                                  'assets': str(STATIC), 'tray_structure_bytes': ctypes.sizeof(NotifyIconData),
-                                 'tray_callback': True, 'http': True, 'websocket': True,
+                                 'tray_callback': True, 'window': True, 'http': True, 'websocket': True,
                                  'shutdown_neutral': True}), encoding='utf-8')
 
 
@@ -108,12 +117,20 @@ def main() -> None:
             raise
         return
     import tkinter as tk
-    from tkinter import messagebox, ttk
+    from tkinter import messagebox
     if sys.platform != 'win32':
         raise RuntimeError('The tray launcher requires Windows.')
+    try:  # crisp text and icons on scaled displays; the window follows Windows' scaling itself
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except (AttributeError, OSError):
+        pass
     root = tk.Tk()
     root.withdraw()
     root.title('CouchPad')
+    try:
+        root.iconbitmap(default=str(STATIC / 'couchpad.ico'))  # pairing window and dialogs
+    except tk.TclError:
+        pass
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
     kernel.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
     kernel.CreateMutexW.restype = ctypes.c_void_p
@@ -140,13 +157,14 @@ def main() -> None:
         if args.port is not None:
             settings = Settings.model_validate({**settings.model_dump(), 'port': args.port})
         host = args.host or lan_ip()
-        token = settings.token or secrets.token_urlsafe(18)
+        token = normalize(settings.token) if settings.token else new_code()
         if args.backend == 'mock': backend = MockBackend()
         else:
             from .gamepad.vgamepad_backend import VGamepadBackend
             backend = VGamepadBackend()
         media = MediaController(args.backend == 'mock', settings.mouse_sensitivity, settings.mouse_acceleration)
-        app = create_app(settings, backend, media, token)
+        link = ControllerLink()
+        app = create_app(settings, backend, media, token, link)
         import uvicorn
         options = {}
         if args.https:
@@ -155,7 +173,8 @@ def main() -> None:
         server = uvicorn.Server(uvicorn.Config(app, host='0.0.0.0', port=settings.port,
                                 log_config=None, access_log=False, ws_max_size=4096,
                                 ws='websockets-sansio', timeout_graceful_shutdown=1, **options))
-        url = f'{"https" if args.https else "http"}://{host}:{settings.port}/?{urlencode({"t": token})}'
+        base = f'{"https" if args.https else "http"}://{host}:{settings.port}'
+        url = f'{base}/?{urlencode({"t": token})}'
 
         def serve() -> None:
             try: server.run()
@@ -169,46 +188,18 @@ def main() -> None:
         def show_pairing() -> None:
             nonlocal pair_window
             if stopping: return
-            if pair_window is not None and pair_window.winfo_exists():
-                pair_window.deiconify()
-                pair_window.lift()
+            if pair_window is not None and pair_window.exists():
+                pair_window.show()
                 return
-            import qrcode
-            pair_window = tk.Toplevel(root)
-            pair_window.title('CouchPad — Scan to connect')
-            pair_window.resizable(False, False)
-            frame = ttk.Frame(pair_window, padding=22)
-            frame.pack()
-            ttk.Label(frame, text='CouchPad', font=('Segoe UI', 22, 'bold')).pack()
-            ttk.Label(frame, text=f'{"PREVIEW / NO REAL INPUT" if args.backend == "mock" else "Xbox controller ready"} · Same Wi-Fi → scan → tap Start').pack(pady=8)
-            qr = qrcode.QRCode(border=4)
-            qr.add_data(url)
-            qr.make(fit=True)
-            matrix = qr.get_matrix()
-            scale = max(3, min(7, 320 // len(matrix)))
-            size = len(matrix) * scale
-            canvas = tk.Canvas(frame, width=size, height=size, bg='white', highlightthickness=0)
-            canvas.pack(pady=10)
-            for y, row in enumerate(matrix):
-                for x, cell in enumerate(row):
-                    if cell: canvas.create_rectangle(x*scale,y*scale,(x+1)*scale,(y+1)*scale,fill='black',outline='')
-            address = ttk.Entry(frame, width=62)
-            address.insert(0, url)
-            address.configure(state='readonly')
-            address.pack(pady=8)
-            def copy_link() -> None:
-                root.clipboard_clear()
-                root.clipboard_append(url)
-            ttk.Button(frame, text='Copy pairing link', command=copy_link).pack(fill='x', pady=4)
-            ttk.Button(frame, text='Hide to tray', command=pair_window.destroy).pack(fill='x', pady=4)
-            ttk.Label(frame, text='Close this window and VS Code while gaming.\nRight-click the tray icon → Exit to stop the controller.', justify='center').pack(pady=8)
-
+            pair_window = PairingWindow(root, code=token, port=settings.port, scheme='https' if args.https else 'http',
+                                        fallback_host=host, fixed_host=args.host or (host if args.https else None),
+                                        preview=args.backend == 'mock', link=link, icon_path=STATIC / 'couchpad.ico')
         def stop() -> None:
             nonlocal stopping
             if stopping: return
             stopping = True
             server.should_exit = True
-            if pair_window is not None and pair_window.winfo_exists(): pair_window.destroy()
+            if pair_window is not None and pair_window.exists(): pair_window.close()
 
         def check_server() -> None:
             if not worker.is_alive():
@@ -219,11 +210,25 @@ def main() -> None:
             root.after(200, check_server)
 
         from .win_tray import WindowsTray
-        tray = WindowsTray(root, [('Show pairing QR', show_pairing),
+        tray = WindowsTray(root, [('Open CouchPad', show_pairing),
+                                  ('Disconnect phone', link.disconnect),
                                   ('Open controller monitor', lambda: webbrowser.open(url.replace('/?', '/debug?'))),
                                   ('Open log folder', lambda: os.startfile(folder)), ('Exit CouchPad', stop)])
         root.protocol('WM_DELETE_WINDOW', stop)
         root.after(200, check_server)
+        tip = None
+
+        def update_tip() -> None:  # hover text on the tray icon follows the connection
+            nonlocal tip
+            if stopping: return
+            info = link.status()
+            text = f'CouchPad — connected: {info["device"]}' if info else f'CouchPad — waiting · code {display(token)}'
+            if text != tip:
+                tray.set_tip(text)
+                tip = text
+            root.after(1000, update_tip)
+
+        update_tip()
         deadline = time.monotonic() + 15
 
         def ready() -> None:

@@ -3,7 +3,10 @@ import ctypes as C
 from ctypes import wintypes as W
 import queue
 import threading
+from pathlib import Path
 from typing import Callable
+
+ICON = Path(__file__).resolve().parent.parent / 'static' / 'couchpad.ico'
 
 
 class GUID(C.Structure):
@@ -34,6 +37,9 @@ class WindowsTray:
         self.proc_type = C.WINFUNCTYPE(C.c_ssize_t, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
         self.user.LoadIconW.argtypes = [W.HINSTANCE, C.c_void_p]
         self.user.LoadIconW.restype = W.HICON
+        self.user.LoadImageW.argtypes = [W.HINSTANCE, W.LPCWSTR, W.UINT, C.c_int, C.c_int, W.UINT]
+        self.user.LoadImageW.restype = W.HANDLE
+        self.user.GetSystemMetrics.argtypes = [C.c_int]
         self.user.CreatePopupMenu.restype = W.HMENU
         self.user.AppendMenuW.argtypes = [W.HMENU, W.UINT, C.c_size_t, W.LPCWSTR]
         self.user.TrackPopupMenu.argtypes = [W.HMENU, W.UINT, C.c_int, C.c_int, C.c_int, W.HWND, C.c_void_p]
@@ -104,7 +110,10 @@ class WindowsTray:
         self.icon.hWnd, self.icon.uID = self.hwnd, 1
         self.icon.uFlags = 1 | 2 | 4
         self.icon.uCallbackMessage = self.callback_message
-        self.icon.hIcon = self.user.LoadIconW(None, C.c_void_p(32512))
+        small = self.user.GetSystemMetrics(49)  # SM_CXSMICON, scaled for DPI
+        # IMAGE_ICON from file (LR_LOADFROMFILE); the stock application icon is the fallback.
+        self.icon.hIcon = (self.user.LoadImageW(None, str(ICON), 1, small, small, 0x10)
+                           or self.user.LoadIconW(None, C.c_void_p(32512)))
         self.icon.szTip = 'CouchPad — double-click to pair; right-click for menu'
         if not self.shell.Shell_NotifyIconW(0, C.byref(self.icon)):
             raise OSError('Could not add the CouchPad notification icon.')
@@ -139,6 +148,12 @@ class WindowsTray:
             self.user.PostQuitMessage(0)
             return 0
         return self.user.DefWindowProcW(hwnd, message, wparam, lparam)
+
+    def set_tip(self, text: str) -> None:
+        """Update the hover text, e.g. with the connection status (NIM_MODIFY)."""
+        if self.closed or not hasattr(self, 'icon'): return
+        self.icon.szTip = text[:127]
+        self.shell.Shell_NotifyIconW(1, C.byref(self.icon))
 
     def close(self) -> None:
         """Remove the icon and stop its message loop once."""

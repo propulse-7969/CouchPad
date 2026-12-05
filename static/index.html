@@ -1,19 +1,123 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#12151b"><title>CouchPad</title><link rel="manifest" href="/static/manifest.webmanifest"><link rel="stylesheet" href="/static/style.css"></head>
-<body>
-<header><strong>COUCH<span>PAD</span></strong><span id="status">● Offline</span><small id="latency">— ms</small><nav><button data-mode="gamepad" class="selected">Gamepad</button><button data-mode="media">Media</button><button data-mode="touchpad">Touchpad</button></nav><button id="settings-open" aria-label="Settings">⚙</button></header>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1613">
+<title>CouchPad</title>
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-mode="gamepad">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-couch" viewBox="0 0 32 22"><path d="M7 9.5V6.5a3.5 3.5 0 0 1 3.5-3.5h11A3.5 3.5 0 0 1 25 6.5v3"/><path d="M4 9.5a2.5 2.5 0 0 1 2.5 2.5v1.5h19V12a2.5 2.5 0 0 1 5 0v5.5h-29V12A2.5 2.5 0 0 1 4 9.5z"/><path d="M4.5 17.5v2.5M27.5 17.5v2.5"/></symbol>
+ <symbol id="i-chevron" viewBox="0 0 12 12"><path d="M3 7.5 6 4.5l3 3"/></symbol>
+ <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+ <symbol id="i-fullscreen-exit" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></symbol>
+</svg>
+
+<header>
+ <div class="brand"><svg class="mark"><use href="#i-couch"/></svg><strong>CouchPad</strong></div>
+ <div class="conn"><span id="status" title="Offline">Offline</span><small id="latency"></small></div>
+ <nav aria-label="Mode"><button data-mode="gamepad" class="selected">Gamepad</button><button data-mode="media">Media</button><button data-mode="touchpad">Touchpad</button></nav>
+ <div class="header-actions">
+  <button id="fullscreen-toggle" aria-label="Enter fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><use href="#i-fullscreen"/></svg></button>
+  <button id="settings-open" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+ </div>
+</header>
+
 <main id="gamepad" class="mode">
- <section class="shoulders"><div class="trigger" data-trigger="LT"><span>LT</span><i></i></div><button data-button="LB">LB</button><div class="center"><button data-button="VIEW">▱</button><button data-button="GUIDE" aria-label="Home">⌂</button><button data-button="MENU">☰</button></div><button data-button="RB">RB</button><div class="trigger" data-trigger="RT"><span>RT</span><i></i></div></section>
- <div class="stick left" data-stick="L"><div class="base"><div class="knob"></div></div><small>LEFT STICK</small></div>
- <div id="dpad" aria-label="Directional pad"><span>▲</span><span>◀</span><span>●</span><span>▶</span><span>▼</span></div>
- <div class="stick right" data-stick="R"><div class="base"><div class="knob"></div></div><small>RIGHT STICK</small></div>
+ <section class="shoulders">
+  <div class="trigger" data-trigger="LT"><i></i><span>LT</span></div>
+  <button data-button="LB">LB</button>
+  <div class="center">
+   <button data-button="VIEW" aria-label="View"><svg viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="11" height="9" rx="2"/><path d="M8.5 8.5V7A1.5 1.5 0 0 1 10 5.5h9A1.5 1.5 0 0 1 20.5 7v6a1.5 1.5 0 0 1-1.5 1.5h-4.5"/></svg></button>
+   <button data-button="GUIDE" aria-label="Guide"><svg viewBox="0 0 32 22"><use href="#i-couch"/></svg></button>
+   <button data-button="MENU" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></svg></button>
+  </div>
+  <button data-button="RB">RB</button>
+  <div class="trigger" data-trigger="RT"><i></i><span>RT</span></div>
+ </section>
+ <div class="stick left" data-stick="L"><div class="base"><div class="knob"></div></div></div>
+ <div id="dpad" aria-label="Directional pad"><span><svg><use href="#i-chevron"/></svg></span><span><svg><use href="#i-chevron"/></svg></span><span></span><span><svg><use href="#i-chevron"/></svg></span><span><svg><use href="#i-chevron"/></svg></span></div>
+ <div class="stick right" data-stick="R"><div class="base"><div class="knob"></div></div></div>
  <div id="face"><button data-button="Y">Y</button><button data-button="X">X</button><button data-button="B">B</button><button data-button="A">A</button></div>
- <button class="stick-click left-click" data-button="LS">L3</button><button class="stick-click right-click" data-button="RS">R3</button><p class="hint">LOCAL WI-FI · YOUR COUCH, YOUR CONTROLLER</p>
+ <div class="left-foot"><button class="stick-click" data-button="LS">L3</button></div>
+ <button class="stick-click right-click" data-button="RS">R3</button>
 </main>
-<main id="media" class="mode" hidden><div class="media-grid"><button data-media="prev">⏮<small>Previous</small></button><button data-media="play_pause" class="play">⏯<small>Play / Pause</small></button><button data-media="next">⏭<small>Next</small></button><button data-media="vol_down">−<small>Volume</small></button><button data-media="mute">◌<small>Mute</small></button><button data-media="vol_up">+<small>Volume</small></button></div></main>
-<main id="touchpad" class="mode" hidden><div id="trackpad"><strong>Make yourself comfortable.</strong><p>Move with one finger · Scroll with two</p><small>Tap to click · Two-finger tap to right-click</small></div></main>
-<div id="splash" class="overlay"><div><p class="eyebrow">THE BEST SEAT IS YOURS</p><h1>Couch<span>Pad</span></h1><p>Your phone. Your games. No getting up.</p><button id="start">Tap to start →</button><p id="pair-warning"></p><small>iPhone: Add to Home Screen for a fullscreen experience.</small></div></div>
-<div id="reconnecting" class="overlay" hidden><div><h2 id="reconnect-message">Reconnecting…</h2><p>Controls are released while disconnected.</p><button id="retry">Try again</button></div></div>
-<div id="rotate" class="overlay"><div><h2>↻ Turn your phone</h2><p>CouchPad feels best in landscape.</p></div></div>
-<dialog id="settings"><form method="dialog"><h2>Make it yours <button aria-label="Close settings">×</button></h2><div id="settings-fields"></div><p><a id="debug-link" target="_blank" rel="noopener">Open controller monitor ↗</a></p></form></dialog>
-<script type="module" src="/static/js/main.js"></script></body></html>
+
+<main id="media" class="mode" hidden>
+ <div class="media-remote">
+  <section class="media-controls" aria-label="Playback controls">
+   <button data-media="play_pause" class="media-play" aria-label="Play or pause"><svg viewBox="0 0 26 24"><path class="fill" d="M3 5v14l9.5-7z"/><path d="M17 5.5v13M22 5.5v13"/></svg></button>
+   <div class="media-row">
+    <button data-media="seek_back" aria-label="Seek back" title="Seek back"><svg viewBox="0 0 24 24"><path d="M8.5 4.5 4 8.5l4.5 4"/><path d="M4.5 8.5H14a5.5 5.5 0 0 1 0 11h-3.5"/></svg></button>
+    <button data-media="seek_forward" aria-label="Seek forward" title="Seek forward"><svg viewBox="0 0 24 24"><path d="M15.5 4.5 20 8.5l-4.5 4"/><path d="M19.5 8.5H10a5.5 5.5 0 0 0 0 11h3.5"/></svg></button>
+   </div>
+   <div class="media-row volume" role="group" aria-label="Volume">
+    <button data-media="vol_down" aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+    <button data-media="mute" aria-label="Mute" title="Mute"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button data-media="vol_up" aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
+   </div>
+   <div class="media-row">
+    <button data-media="prev" aria-label="Previous track" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 5.5v13"/><path class="fill" d="M18.5 5.5v13L9 12z"/></svg></button>
+    <button data-media="next" aria-label="Next track" title="Next"><svg viewBox="0 0 24 24"><path d="M18 5.5v13"/><path class="fill" d="M5.5 5.5v13L15 12z"/></svg></button>
+   </div>
+  </section>
+  <section class="media-extras">
+   <div id="media-pad" tabindex="0" role="button" aria-label="Tap to play or pause; swipe horizontally to seek, vertically for volume">
+    <span class="edge top" aria-hidden="true">+</span><span class="edge bottom" aria-hidden="true">−</span><span class="edge left" aria-hidden="true">‹</span><span class="edge right" aria-hidden="true">›</span>
+    <p>Tap or swipe</p>
+   </div>
+  </section>
+ </div>
+ <p id="media-feedback" role="status" aria-live="polite"></p>
+</main>
+
+<main id="touchpad" class="mode" hidden>
+ <div id="trackpad" aria-label="Touchpad: tap to click, two fingers to scroll or right-click"><p>Tap to click · two fingers to scroll</p></div>
+ <div class="zoom-row" role="group" aria-label="Zoom">
+  <button type="button" data-zoom="-1" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5"/></svg></button>
+  <button type="button" data-zoom="1" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5"/></svg></button>
+ </div>
+ <form id="keyboard-form" aria-label="Laptop keyboard">
+  <div class="keyboard-compose"><input id="keyboard-text" type="text" placeholder="Type here" aria-label="Text to type on laptop" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" enterkeyhint="enter"><button type="button" id="keyboard-clear" aria-label="Clear the phone field">Clear</button><button type="submit" id="keyboard-send" hidden>Send</button></div>
+  <div class="keyboard-keys" aria-label="Special keys">
+   <button type="button" data-key="escape">Esc</button><button type="button" data-key="tab">Tab</button><button type="button" data-key="space" class="wide">Space</button><button type="button" data-key="backspace" aria-label="Backspace">⌫</button><button type="button" data-key="enter">Enter</button>
+   <span class="arrows"><button type="button" data-key="left" aria-label="Left arrow">←</button><button type="button" data-key="up" aria-label="Up arrow">↑</button><button type="button" data-key="down" aria-label="Down arrow">↓</button><button type="button" data-key="right" aria-label="Right arrow">→</button></span>
+  </div>
+  <small id="keyboard-status" role="status"></small>
+ </form>
+</main>
+
+<div id="splash" class="overlay"><div>
+ <svg class="hero" viewBox="0 0 32 22"><use href="#i-couch"/></svg>
+ <h1>CouchPad</h1>
+ <form id="pair-form">
+  <input id="pair-code" type="text" maxlength="6" placeholder="Code on laptop" aria-label="6-character code shown on your laptop" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+  <button id="start">Start</button>
+ </form>
+ <p id="pair-warning" role="alert"></p>
+ <small>iPhone: Add to Home Screen for full screen.</small>
+</div></div>
+
+<div id="reconnecting" class="overlay" hidden><div>
+ <span class="pulse" aria-hidden="true"></span>
+ <h2 id="reconnect-message">Reconnecting…</h2>
+ <button id="retry">Reconnect</button>
+</div></div>
+
+<div id="rotate" class="overlay"><div>
+ <svg class="rotate-icon" viewBox="0 0 48 48"><rect x="8" y="13" width="16" height="26" rx="3"/><path d="M14 34.5h4"/><path d="M28 8.5a13 13 0 0 1 12.5 12"/><path d="M37.5 17.5l3 3.5 3-3.5"/><rect x="25" y="28" width="18" height="11" rx="2.5" stroke-dasharray="2.5 3" opacity=".5"/></svg>
+ <h2>Rotate to landscape</h2>
+</div></div>
+
+<dialog id="settings"><form method="dialog">
+ <div class="sheet-head"><h2>Settings</h2><button>Done</button></div>
+ <div id="settings-fields"></div>
+ <p class="sheet-foot"><a id="debug-link" target="_blank" rel="noopener">Controller monitor ↗</a></p>
+</form></dialog>
+
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

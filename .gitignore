@@ -1,9 +1,33 @@
+# Python
 .venv/
+venv/
 __pycache__/
+*.py[cod]
 .pytest_cache/
-certs/
-config.json
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build output (build_exe.ps1 / build_setup.ps1)
 build/
 dist/
-build-output.log
+# PyInstaller regenerates this from build_exe.ps1's arguments on every build
+*.spec
+*.log
 build-source-test.json
+
+# Driver installer for build_setup.ps1 (download from github.com/nefarius/ViGEmBus/releases)
+/ViGEmBus_*.exe
+
+# Local runtime state: settings, pairing code, HTTPS certificates
+config.json
+certs/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

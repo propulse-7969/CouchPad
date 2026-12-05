@@ -1,0 +1,9 @@
+# Normalise line endings in the repo; check out with each platform's native endings.
+* text=auto
+
+# Binaries
+*.ico binary
+*.png binary
+*.bmp binary
+*.exe binary
+*.msi binary

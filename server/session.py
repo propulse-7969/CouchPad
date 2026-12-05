@@ -43,7 +43,7 @@ class Session:
             setattr(self.state, data['id'], data['v'])
         elif kind == 'state':
             self.state = ControllerState(set(data['buttons']), deadzone(*data['L'], self.zone), deadzone(*data['R'], self.zone), data['LT'], data['RT'])
-        elif kind in ('media','mouse','click','scroll'):
+        elif kind in ('media','text','key','mouse','click','scroll','zoom','gesture'):
             self.media.execute(data)
             return
         else:

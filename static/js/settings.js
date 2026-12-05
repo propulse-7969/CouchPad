@@ -1,6 +1,43 @@
-const defaults={haptics:'light',volume:.12,leftMode:'floating',rightMode:'fixed',deadzone:.08,curve:'linear',triggerMode:'analog',triggerStart:.15,stickClick:'button',mirror:false,size:'M',opacity:1,sensitivity:1,debug:false};
+const defaults={haptics:'light',volume:.12,leftMode:'floating',rightMode:'fixed',deadzone:.08,curve:'linear',triggerMode:'analog',triggerStart:.15,stickClick:'button',mirror:false,size:'M',opacity:1,sensitivity:3,debug:false,liveKeyboard:true,
+ tapClick:true,tapDrag:true,scrollSpeed:1,naturalScroll:true,threeSwipe:'apps',fourSwipe:'desktops',threeTap:'search'};
 let saved={};try{saved=JSON.parse(localStorage.getItem('couchpad-settings')||'{}')}catch{}
 export const settings={...defaults,...saved};
-const fields={haptics:['Haptics',['off','light','strong']],volume:['Sound volume',[0,1,.01]],leftMode:['Left stick',['floating','fixed']],rightMode:['Right stick',['fixed','floating']],deadzone:['Stick deadzone',[0,.4,.01]],curve:['Stick curve',['linear','exponential']],triggerMode:['Triggers',['analog','digital']],triggerStart:['Trigger starting value',[0,1,.05]],stickClick:['L3 / R3',['button','double-tap']],mirror:['Left-handed layout',false],size:['Button size',['S','M','L']],opacity:['Layout opacity',[.3,1,.05]],sensitivity:['Touchpad sensitivity',[.2,3,.1]],debug:['Show touches',false]};
+const percent=v=>Math.round(v*100)+'%';
+// [title, options, formatter]: string list = segmented choice, [min,max,step] = slider, false = switch.
+const groups=[
+ ['Feel',{haptics:['Vibration',['off','light','strong']],volume:['Click sound',[0,1,.01],v=>v?percent(v):'Off']}],
+ ['Sticks',{leftMode:['Left stick',['fixed','floating']],rightMode:['Right stick',['fixed','floating']],deadzone:['Deadzone',[0,.4,.01],percent],curve:['Response',['linear','exponential']],stickClick:['L3 / R3',['button','double-tap']]}],
+ ['Triggers',{triggerMode:['Triggers',['analog','digital']],triggerStart:['First touch',[0,1,.05],percent]}],
+ ['Layout',{mirror:['Left-handed',false],size:['Button size',['S','M','L']],opacity:['Opacity',[.3,1,.05],percent]}],
+ ['Touchpad',{sensitivity:['Pointer speed',[.2,3,.1],v=>v.toFixed(1)+'×'],tapClick:['Tap to click',false],tapDrag:['Tap and drag',false],scrollSpeed:['Scroll speed',[.2,3,.1],v=>v.toFixed(1)+'×'],naturalScroll:['Natural scrolling',false],debug:['Show touches',false]}],
+ ['Gestures',{threeSwipe:['3-finger swipe',['apps','desktops','off']],fourSwipe:['4-finger swipe',['apps','desktops','off']],threeTap:['3-finger tap',['search','middle','off']]}],
+ ['Keyboard',{liveKeyboard:['Live typing',false]}]
+];
+const words={exponential:'Curved','double-tap':'Double-tap'};
+const word=v=>words[v]??v[0].toUpperCase()+v.slice(1);
+function save(key,value){settings[key]=value;try{localStorage.setItem('couchpad-settings',JSON.stringify(settings))}catch{}applySettings();document.dispatchEvent(new CustomEvent('couchpad:settings',{detail:{key,value}}))}
+function control(key,title,options,format){
+ const row=document.createElement('div'),name=document.createElement('span');
+ row.className='setting';name.className='setting-name';name.id='setting-'+key;name.textContent=title;row.append(name);
+ if(options===false){
+  const input=document.createElement('input');input.type='checkbox';input.className='switch';input.checked=settings[key];input.setAttribute('aria-labelledby',name.id);
+  input.addEventListener('change',()=>save(key,input.checked));row.append(input);
+ }else if(typeof options[0]==='string'){
+  const group=document.createElement('div');group.className='segmented';group.setAttribute('role','radiogroup');group.setAttribute('aria-labelledby',name.id);
+  for(const value of options){const label=document.createElement('label'),input=document.createElement('input'),text=document.createElement('span');input.type='radio';input.name=key;input.value=value;input.checked=settings[key]===value;input.addEventListener('change',()=>save(key,value));text.textContent=word(value);label.append(input,text);group.append(label)}
+  row.append(group);
+ }else{
+  const wrap=document.createElement('div'),input=document.createElement('input'),output=document.createElement('output');
+  wrap.className='range';input.type='range';[input.min,input.max,input.step]=options;input.value=settings[key];input.setAttribute('aria-labelledby',name.id);
+  const show=()=>{output.textContent=format(Number(input.value));input.style.setProperty('--fill',(input.value-input.min)/(input.max-input.min)*100+'%')};
+  input.addEventListener('input',()=>{show();save(key,Number(input.value))});show();wrap.append(input,output);row.append(wrap);
+ }
+ return row;
+}
 export function applySettings(){document.body.classList.toggle('mirror',settings.mirror);document.documentElement.style.setProperty('--scale',({S:.85,M:1,L:1.15})[settings.size]);document.documentElement.style.setProperty('--opacity',settings.opacity)}
-export function initSettings(onOpen){const panel=document.querySelector('#settings');for(const [key,[title,options]] of Object.entries(fields)){const label=document.createElement('label');label.textContent=title;let input;if(Array.isArray(options)&&typeof options[0]==='string'){input=document.createElement('select');for(const v of options)input.add(new Option(v,v));input.value=settings[key]}else{input=document.createElement('input');input.type=options===false?'checkbox':'range';if(options===false)input.checked=settings[key];else{[input.min,input.max,input.step]=options;input.value=settings[key]}}input.addEventListener('input',()=>{settings[key]=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;try{localStorage.setItem('couchpad-settings',JSON.stringify(settings))}catch{}applySettings()});label.append(input);document.querySelector('#settings-fields').append(label)}document.querySelector('#settings-open').onclick=()=>{onOpen();panel.showModal()};applySettings()}
+export function initSettings(onOpen){
+ const panel=document.querySelector('#settings'),fields=document.querySelector('#settings-fields');
+ for(const [heading,entries] of groups){const group=document.createElement('section'),title=document.createElement('h3');group.className='setting-group';title.textContent=heading;group.append(title);for(const [key,[label,options,format]] of Object.entries(entries))group.append(control(key,label,options,format));fields.append(group)}
+ document.querySelector('#settings-open').onclick=()=>{onOpen();panel.showModal()};
+ applySettings();
+}

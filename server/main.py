@@ -1,7 +1,6 @@
 """Run with python -m server.main; scan the terminal QR on your phone."""
 import argparse
 import logging
-import secrets
 import sys
 from urllib.parse import urlencode
 from .app import create_app
@@ -9,6 +8,7 @@ from .config import Settings
 from .gamepad.mock_backend import MockBackend
 from .media import MediaController
 from .net import certificate, lan_ip
+from .pairing import display, new_code, normalize
 
 def main() -> None:
     """Configure hardware, print pairing details and run the LAN server."""
@@ -25,7 +25,7 @@ def main() -> None:
     if args.port is not None: settings = settings.model_copy(update={'port': args.port})
     settings = Settings.model_validate(settings.model_dump())
     settings.allow_takeover |= args.allow_takeover
-    token = settings.token or secrets.token_urlsafe(18)
+    token = normalize(settings.token) if settings.token else new_code()
     host = args.host or lan_ip()
     if args.backend == 'vgamepad':
         from .gamepad.vgamepad_backend import VGamepadBackend
@@ -36,7 +36,9 @@ def main() -> None:
     media = MediaController(args.backend == 'mock', settings.mouse_sensitivity, settings.mouse_acceleration)
     app = create_app(settings, backend, media, token)
     url = f'{"https" if args.https else "http"}://{host}:{settings.port}/?{urlencode({"t": token})}'
-    print(f'\nCOUCHPAD / {backend.name.upper()}\nSame Wi-Fi. Scan, tap, play.\n{url}\n')
+    base = f'{"https" if args.https else "http"}://{host}:{settings.port}'
+    print(f'\nCOUCHPAD / {backend.name.upper()}\nSame Wi-Fi. Scan the QR, or open {base} and enter the code.\n'
+          f'\n    CODE:  {display(token)}\n\n{url}\n')
     import qrcode
     qr = qrcode.QRCode(border=4)
     qr.add_data(url)
