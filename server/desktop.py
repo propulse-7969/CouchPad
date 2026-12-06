@@ -11,6 +11,7 @@ import time
 from urllib.parse import urlencode
 import webbrowser
 
+from . import __version__
 from .app import STATIC, ControllerLink, create_app
 from .config import Settings
 from .gamepad.mock_backend import MockBackend
@@ -18,6 +19,7 @@ from .media import MediaController
 from .net import certificate, lan_ip
 from .pair_window import PairingWindow
 from .pairing import display, new_code, normalize
+from .updater import IdleTimer, Updater, launch_installer, remove_stale
 
 
 def data_directory() -> Path:
@@ -161,7 +163,7 @@ def main() -> None:
     log_path = folder / 'couchpad.log'
     handler = RotatingFileHandler(log_path, maxBytes=1_000_000, backupCount=2, encoding='utf-8')
     logging.basicConfig(level=logging.INFO, handlers=[handler], format='%(asctime)s %(levelname)s %(message)s', force=True)
-    server = worker = backend = media = tray = None
+    server = worker = backend = media = tray = updater = None
     errors: list[str] = []
     stopping = False
     pair_window = None
@@ -178,6 +180,8 @@ def main() -> None:
         media = MediaController(args.backend == 'mock', settings.mouse_sensitivity, settings.mouse_acceleration)
         link = ControllerLink()
         app = create_app(settings, backend, media, token, link)
+        updater = Updater(folder / 'updates', manifest_url=settings.update_url)
+        remove_stale(updater.folder)  # setups for this version or older (e.g. the one that just installed us)
         import uvicorn
         options = {}
         if args.https:
@@ -206,7 +210,8 @@ def main() -> None:
                 return
             pair_window = PairingWindow(root, code=token, port=settings.port, scheme='https' if args.https else 'http',
                                         fallback_host=host, fixed_host=args.host or (host if args.https else None),
-                                        preview=args.backend == 'mock', link=link, icon_path=STATIC / 'couchpad.ico')
+                                        preview=args.backend == 'mock', link=link, icon_path=STATIC / 'couchpad.ico',
+                                        updater=updater, auto_update=settings.auto_update, just_updated=args.updated)
         def stop() -> None:
             nonlocal stopping
             if stopping: return
@@ -225,13 +230,29 @@ def main() -> None:
         from .win_tray import WindowsTray
         tray = WindowsTray(root, [('Open CouchPad', show_pairing),
                                   ('Disconnect phone', link.disconnect),
+                                  ('Check for updates', updater.check_now),
                                   ('Open controller monitor', lambda: webbrowser.open(url.replace('/?', '/debug?'))),
                                   ('Open log folder', lambda: os.startfile(folder)), ('Exit CouchPad', stop)])
         root.protocol('WM_DELETE_WINDOW', stop)
         root.after(200, check_server)
         tip = None
+        idle = IdleTimer()
 
-        def update_tip() -> None:  # hover text on the tray icon follows the connection
+        def install_update(snap: dict) -> None:
+            """Hand over to the downloaded setup and exit; it replaces CouchPad and relaunches it."""
+            updater.installing = True
+            try:
+                launch_installer(snap['path'], updater.folder / f'update-{snap["version"]}.log')
+            except OSError as error:
+                updater.installing = updater.install_requested = False
+                logging.exception('Could not start the update')
+                tray.notify("CouchPad couldn't update", str(error))
+                return
+            logging.info('Installing CouchPad %s', snap['version'])
+            root.after(1500, stop)  # long enough for the window to say "Installing…"
+
+        def tick() -> None:
+            """Once a second on Tk's thread: tray hover text, update notifications, and installing when idle."""
             nonlocal tip
             if stopping: return
             info = link.status()
@@ -239,9 +260,28 @@ def main() -> None:
             if text != tip:
                 tray.set_tip(text)
                 tip = text
-            root.after(1000, update_tip)
+            while not updater.events.empty():
+                kind, detail = updater.events.get()
+                if kind == 'available':
+                    when = ('It installs by itself when no phone is connected.' if settings.auto_update or detail.required
+                            else 'Open CouchPad and click Update now.')
+                    tray.notify(f'CouchPad {detail.version} is ready', when)
+                elif kind == 'up_to_date':
+                    tray.notify('CouchPad is up to date', f'You have the latest version, {detail}.')
+                else:
+                    tray.notify("Couldn't check for updates", detail)
+            snap = updater.snapshot()
+            if snap['state'] == 'ready' and not updater.installing:
+                window_open = pair_window is not None and pair_window.exists() and pair_window.window.winfo_viewable()
+                unused = info is None and not window_open
+                if updater.install_requested or ((settings.auto_update or snap['required']) and idle.tick(unused)):
+                    install_update(snap)
+            root.after(1000, tick)
 
-        update_tip()
+        tick()
+        updater.start()
+        if args.updated:
+            tray.notify(f'Updated to CouchPad {__version__}', "Click to see what's new.")
         deadline = time.monotonic() + 15
 
         def ready() -> None:
@@ -258,6 +298,7 @@ def main() -> None:
         logging.exception('Desktop startup failed')
         messagebox.showerror('CouchPad could not start', f'{error}\n\nFor the real controller, install ViGEmBus.\nTry --backend mock for a preview.\n\nLog: {log_path}')
     finally:
+        if updater: updater.close()
         if server: server.should_exit = True
         if worker: worker.join(timeout=8)
         if tray: tray.close()

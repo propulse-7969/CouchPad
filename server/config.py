@@ -13,6 +13,10 @@ class Settings(BaseModel):
     mouse_sensitivity: float = Field(default=1, gt=0, le=10)
     mouse_acceleration: float = Field(default=.01, ge=0, le=1)
     allow_takeover: bool = False
+    # Install updates by themselves once no phone has been connected for a minute (required updates always do).
+    auto_update: bool = True
+    # Where to look for latest.json; only for testing a release before publishing it.
+    update_url: str | None = Field(default=None, pattern=r'^https?://')
 
     @classmethod
     def load(cls, path: Path = Path('config.json')) -> 'Settings':

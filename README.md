@@ -89,7 +89,7 @@ The server neutralizes gamepad and held mouse buttons after 500 ms without valid
 Optional `config.json` (ignored by Git):
 
 ```json
-{"port":8765,"deadzone":0.08,"timeout":0.5,"mouse_sensitivity":1,"mouse_acceleration":0.01,"allow_takeover":false}
+{"port":8765,"deadzone":0.08,"timeout":0.5,"mouse_sensitivity":1,"mouse_acceleration":0.01,"allow_takeover":false,"auto_update":true}
 ```
 
 Add `"token":"HOME42"` (exactly 6 letters/digits) to keep the same pairing code across restarts; otherwise a new code is generated each launch. Anyone with the code and network access can control the laptop. Use on a trusted LAN, with no router port forwarding. The monitor uses the same code.
@@ -126,6 +126,18 @@ Server messages: `welcome` (`backend`, `version:1`), `pong` (`ts`), `rumble` (`l
 - Android vibration depends on browser/device permissions. Rumble uses 40 ms vibration pulses; this is an approximation of intensity. iOS Safari has no standard web vibration. The switch/label fallback is attempted for press ticks only, and may produce no haptic on a given iOS version. Audio and visual feedback remain available. Rumble fidelity and rapid repeat haptics require device testing.
 - iPhone: use Add to Home Screen where available for full screen. Gamepad mode shows a rotate prompt in portrait; Media and Touchpad work either way. No service worker/offline mode is included because control always needs the laptop.
 - Linux uinput is not implemented; use mock mode there. Web Audio reuses a generated buffer but allocates short-lived source nodes per press because Web Audio sources are single-use.
+
+## Updates
+
+Installed copies keep themselves current from GitHub Releases. CouchPad checks
+`releases/latest/download/latest.json` shortly after it starts and every 6 hours, downloads a newer
+setup to `%LOCALAPPDATA%\CouchPad\updates`, and verifies its size and SHA-256 before it can run.
+A Windows notification and a banner in the CouchPad window say it is ready (**Update now**,
+**What's new**). With `"auto_update": true` (the default) it installs by itself once no phone has
+been connected and the window has been closed for a minute; required updates (below the release's
+`min_supported`) do so even with auto-update off. Installing runs the setup silently, which replaces
+CouchPad and reopens it with an "Updated to x.y.z" banner. Pre-releases are never offered.
+Tray menu → **Check for updates** checks immediately and reports the result.
 
 ## Releasing
 

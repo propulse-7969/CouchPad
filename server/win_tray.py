@@ -123,7 +123,7 @@ class WindowsTray:
             self.shell.Shell_NotifyIconW(0, C.byref(self.icon))
             return 0
         if message == self.callback_message:
-            if lparam == 0x203:  # WM_LBUTTONDBLCLK
+            if lparam in (0x203, 0x405):  # WM_LBUTTONDBLCLK, NIN_BALLOONUSERCLICK (notification clicked)
                 self.pending.put(0)
             elif lparam == 0x205:  # WM_RBUTTONUP
                 menu = self.user.CreatePopupMenu()
@@ -148,6 +148,19 @@ class WindowsTray:
             self.user.PostQuitMessage(0)
             return 0
         return self.user.DefWindowProcW(hwnd, message, wparam, lparam)
+
+    def notify(self, title: str, text: str) -> None:
+        """Show a Windows notification from the tray icon (a toast on Windows 10/11).
+        Clicking it opens the first tray action, the CouchPad window."""
+        if self.closed or not hasattr(self, 'icon'): return
+        self.icon.szInfoTitle = title[:63]
+        self.icon.szInfo = text[:255]
+        self.icon.dwInfoFlags = 4  # NIIF_USER: use CouchPad's own icon
+        self.icon.hBalloonIcon = self.icon.hIcon
+        self.icon.uFlags = 1 | 2 | 4 | 0x10  # message, icon, tip, info
+        self.shell.Shell_NotifyIconW(1, C.byref(self.icon))
+        self.icon.uFlags = 1 | 2 | 4  # later modifications must not show it again
+        self.icon.szInfo = ''
 
     def set_tip(self, text: str) -> None:
         """Update the hover text, e.g. with the connection status (NIM_MODIFY)."""

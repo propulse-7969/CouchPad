@@ -10,14 +10,18 @@ import tkinter as tk
 import tkinter.font as tkfont
 from pathlib import Path
 
+import webbrowser
+
 from . import __version__
 from .hotspot import SETTINGS_URI, hotspot_address, hotspot_status
+from .updater import release_notes_url
 
 # The phone app's palette (static/style.css :root).
 BG, BG2, SURFACE, RAISED, RAISED_HOVER = '#1a1613', '#211c18', '#2a241f', '#352e28', '#40372f'
 LINE, LIP = '#433931', '#0f0c0a'
 INK, INK2, INK3 = '#f3eadb', '#c0b29d', '#8a7e6c'
 ACCENT, ACCENT_HOVER, ACCENT_INK, ACCENT_LIP = '#ef8048', '#f39462', '#2b1407', '#a24a1f'
+BANNER = '#2e231b'  # update banner: the surface warmed toward the accent
 OK = '#a8cf80'
 
 
@@ -128,8 +132,11 @@ class PairingWindow:
     """Connection status plus a step-by-step guide: laptop hotspot on, phone joins it, then QR or code."""
 
     def __init__(self, root, *, code: str, port: int, scheme: str, fallback_host: str, fixed_host: str | None,
-                 preview: bool, link, icon_path: Path) -> None:
+                 preview: bool, link, icon_path: Path, updater=None, auto_update: bool = True,
+                 just_updated: bool = False) -> None:
         self.root, self.link, self.code = root, link, code
+        self.updater, self.auto_update, self.just_updated = updater, auto_update, just_updated
+        self.banner_key, self.banner_widgets = None, []
         self.port, self.scheme, self.fallback_host, self.fixed_host = port, scheme, fallback_host, fixed_host
         address = hotspot_address()
         self.hotspot = {'state': 'On' if address else 'Off', 'ssid': None, 'clients': None, 'address': address}
@@ -162,6 +169,9 @@ class PairingWindow:
         left, top, right, bottom = c.bbox(badge)
         c.tag_lower(rounded(c, left - px(11), top - px(5), right + px(11), bottom + px(5), px(10), fill=BG2), badge)
         y += px(34) + px(16)
+        # The update banner appears here when needed and pushes everything below it down.
+        self.banner_top, self.banner_space = y, px(62) + px(12)
+        self.scale, self.fonts = scale, {'title': (sans, -px(14), 'bold'), 'small': small, 'body': body}
 
         # Connection status, with Disconnect while a phone is connected.
         card = px(64)
@@ -229,6 +239,11 @@ class PairingWindow:
         y += px(40) + lip + px(22)
         c.configure(height=y)
         c.pack()
+        self.height = y
+        for item in c.find_all():  # everything below the banner slot moves when the banner shows
+            box = c.bbox(item)
+            if box and box[1] >= self.banner_top - 2:
+                c.addtag_withtag('body', item)
 
         dark_title_bar(window)
         self._refresh()
@@ -262,13 +277,15 @@ class PairingWindow:
         module = max(2, (self.qr_size - px(16)) // len(matrix))
         pad, size = px(8), module * len(matrix)
         tile = size + 2 * pad
-        left, top = self.qr_center[0] - tile / 2, self.qr_center[1] - tile / 2
-        rounded(c, left, top, left + tile, top + tile, px(14), fill=INK, tags='qr')
+        # Redrawn when the hotspot changes; follows the update banner like the rest of the body.
+        shift = self.banner_space if self.banner_key is not None else 0
+        left, top = self.qr_center[0] - tile / 2, self.qr_center[1] - tile / 2 + shift
+        rounded(c, left, top, left + tile, top + tile, px(14), fill=INK, tags=('qr', 'body'))
         for row, cells in enumerate(matrix):
             for col, dark in enumerate(cells):
                 if dark:
                     qx, qy = left + pad + col * module, top + pad + row * module
-                    c.create_rectangle(qx, qy, qx + module, qy + module, fill=BG, width=0, tags='qr')
+                    c.create_rectangle(qx, qy, qx + module, qy + module, fill=BG, width=0, tags=('qr', 'body'))
 
     def _refresh(self) -> None:
         if not self.exists(): return
@@ -311,7 +328,76 @@ class PairingWindow:
         c.itemconfigure(self.detail, text=detail)
         c.itemconfigure(self.disconnect_item, state='normal' if info else 'hidden')
         self.disconnect.set_enabled(True)
+        self._show_banner(self._banner_spec())
         self.window.after(500, self._refresh)
+
+    # ---------- Update banner ----------
+
+    def _banner_spec(self) -> dict | None:
+        """What the banner should say right now, or None to hide it."""
+        snap = self.updater.snapshot() if self.updater else None
+        if snap and self.updater.installing:
+            return {'title': f'Installing CouchPad {snap["version"]}…',
+                    'sub': 'CouchPad closes and reopens by itself in a few seconds.'}
+        if snap and snap['state'] == 'ready':
+            sub = ('Required update. It installs once no phone is connected.' if snap['required'] else
+                   'It installs by itself once no phone is connected and this window is closed.' if self.auto_update else
+                   'Click Update now to install it.')
+            return {'title': f'CouchPad {snap["version"]} is ready', 'sub': sub,
+                    'secondary': ("What's new", lambda: webbrowser.open(snap['notes'])),
+                    'primary': ('Update now', self._update_now)}
+        if snap and snap['state'] == 'downloading':
+            return {'title': f'Downloading CouchPad {snap["version"]}…  {int(snap["progress"] * 20) * 5}%',
+                    'sub': 'You can keep using CouchPad while it downloads.'}
+        if self.just_updated:
+            return {'title': f'Updated to CouchPad {__version__}', 'sub': 'Thanks for keeping CouchPad up to date.',
+                    'secondary': ("What's new", lambda: webbrowser.open(release_notes_url(__version__))),
+                    'primary': ('OK', self._dismiss_updated)}
+        return None
+
+    def _show_banner(self, spec: dict | None) -> None:
+        key = None if spec is None else (spec['title'], spec['sub'], 'primary' in spec)
+        if key == self.banner_key:
+            return
+        c, px = self.canvas, self.px
+        was_shown, self.banner_key = self.banner_key is not None, key
+        c.delete('banner')
+        for widget in self.banner_widgets:
+            widget.destroy()
+        self.banner_widgets = []
+        if spec is not None and not was_shown:
+            c.move('body', 0, self.banner_space)
+            self.height += self.banner_space
+        elif spec is None and was_shown:
+            c.move('body', 0, -self.banner_space)
+            self.height -= self.banner_space
+        c.configure(height=self.height)
+        if spec is None:
+            return
+        x0, x1 = px(24), int(c['width']) - px(24)
+        top, bottom = self.banner_top, self.banner_top + px(62)
+        rounded(c, x0, top, x1, bottom, px(14), fill=BANNER, outline=ACCENT_LIP, width=1, tags='banner')
+        mid, dot = (top + bottom) / 2, px(5)
+        c.create_oval(x0 + px(20) - dot, mid - dot, x0 + px(20) + dot, mid + dot, fill=ACCENT, width=0, tags='banner')
+        c.create_text(x0 + px(36), mid - px(10), anchor='w', text=spec['title'], fill=INK, font=self.fonts['title'], tags='banner')
+        c.create_text(x0 + px(36), mid + px(11), anchor='w', text=spec['sub'], fill=INK2, font=self.fonts['small'], tags='banner')
+        right = x1 - px(14)
+        for key_name, primary in (('primary', True), ('secondary', False)):
+            if key_name not in spec:
+                continue
+            label, command = spec[key_name]
+            button = PillButton(c, label, command, px(112), px(32), self.scale, BANNER, self.fonts['body'], primary=primary)
+            c.create_window(right, mid + px(1), window=button, anchor='e', tags='banner')
+            self.banner_widgets.append(button)
+            right -= px(112) + px(10)
+
+    def _update_now(self) -> None:
+        self.updater.install_requested = True
+        self._show_banner(self._banner_spec())
+
+    def _dismiss_updated(self) -> None:
+        self.just_updated = False
+        self._show_banner(self._banner_spec())
 
     def _open_settings(self) -> None:
         try: os.startfile(SETTINGS_URI)

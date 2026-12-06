@@ -104,6 +104,10 @@ admin rights and can be silent. To change in Phase 1:
 
 ## 4. Auto-update ("the exe replaces itself")
 
+> **Status (2026-12-06): built.** `server/updater.py` (check, download + verify, idle timer,
+> silent install), tray notifications, window banner, tray **Check for updates**, `auto_update`
+> setting. Downloads are only trusted from this repo's releases.
+
 **Where the client looks** — a permanent GitHub link that always points at the newest release:
 
 ```
