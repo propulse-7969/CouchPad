@@ -43,4 +43,4 @@ class GamepadBackend(ABC):
         """Release resources and controls."""
         self.reset()
 
-# TODO: Linux evdev/uinput backend implementing apply and close.
+# Other platforms would add a backend implementing apply and close (e.g. Linux evdev/uinput).
