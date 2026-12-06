@@ -238,7 +238,7 @@ class PairingWindow:
         hide = PillButton(c, 'Hide to tray', self.close, px(170), px(40), scale, BG, body, primary=True)
         c.create_window(x1, y, window=hide, anchor='ne')
         c.create_text(width / 2, y + px(20), fill=INK3, font=(sans, -px(11)),
-                      text=f'Keeps running in the tray · right-click the icon to exit · v{__version__}')
+                      text=f'v{__version__}')
         y += px(40) + lip + px(22)
         c.configure(height=y)
         c.pack()
