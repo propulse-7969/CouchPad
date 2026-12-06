@@ -32,8 +32,8 @@ no domain, no paid hosting · as few moving parts as possible.
                ┌───────────────────┴────────────────────┐
                ▼                                        ▼
        GitHub Release v1.3.0                    GitHub Pages site
-       ├─ CouchPadSetup-1.3.0.exe               propulse-7969.github.io/CouchPad
-       ├─ CouchPadSetup-1.3.0.exe.sha256          "Download" → latest release
+       ├─ CouchPadSetup.exe               propulse-7969.github.io/CouchPad
+       ├─ CouchPadSetup.exe.sha256          "Download" → latest release
        └─ latest.json                                  │
                ▲                                        │ people download
                │ update check every 6 h                 ▼
@@ -66,6 +66,11 @@ No servers, no databases, no accounts beyond your GitHub account.
 ---
 
 ## 2. Versioning
+
+> **Status (2026-12-06): done.** `server/version.py`, `tools/bump.py`, and the version is
+> embedded in `CouchPad.exe` (Properties → Details) by `tools/version_info.py`.
+> Every release uses the same asset name, `CouchPadSetup.exe`, so the permanent link
+> `releases/latest/download/CouchPadSetup.exe` always points at the newest version.
 
 - **Single source of truth:** `server/__init__.py` → `__version__` (major.minor.patch).
 - **Release flow:** `python tools/bump.py patch|minor|major` → commit → `git tag v1.3.0` → `git push --tags`.
@@ -108,7 +113,7 @@ https://github.com/propulse-7969/CouchPad/releases/latest/download/latest.json
   "released": "2026-12-20",
   "notes": "https://github.com/propulse-7969/CouchPad/releases/tag/v1.3.0",
   "installer": {
-    "url": "https://github.com/propulse-7969/CouchPad/releases/download/v1.3.0/CouchPadSetup-1.3.0.exe",
+    "url": "https://github.com/propulse-7969/CouchPad/releases/download/v1.3.0/CouchPadSetup.exe",
     "sha256": "…",
     "size": 31457280
   },

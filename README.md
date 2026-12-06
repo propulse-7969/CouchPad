@@ -121,6 +121,20 @@ Server messages: `welcome` (`backend`, `version:1`), `pong` (`ts`), `rumble` (`l
 - iPhone: use Add to Home Screen where available for full screen. Gamepad mode shows a rotate prompt in portrait; Media and Touchpad work either way. No service worker/offline mode is included because control always needs the laptop.
 - Linux uinput is not implemented; use mock mode there. Web Audio reuses a generated buffer but allocates short-lived source nodes per press because Web Audio sources are single-use.
 
+## Releasing
+
+The version lives in one place, `server/__init__.py`. To release:
+
+```powershell
+python tools/bump.py patch      # or minor / major / 1.2.0-beta.1
+git commit -am "Release v1.0.1"
+git tag v1.0.1
+git push origin main v1.0.1
+```
+
+`build_exe.ps1` writes the version into `CouchPad.exe` (Properties → Details) and
+`build_setup.ps1` into the installer.
+
 ## Development
 
 ```powershell
