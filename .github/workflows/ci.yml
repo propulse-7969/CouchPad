@@ -15,6 +15,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # vgamepad's setup launches the ViGEmBus driver installer and waits for clicks, which hangs a
+  # build machine. Builds don't need the driver: the setup bundles its own copy.
+  VGAMEPAD_SKIP_VIGEMBUS_INSTALL: 'true'
+
 jobs:
   test-and-build:
     runs-on: windows-latest
@@ -23,9 +28,9 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
           cache: pip

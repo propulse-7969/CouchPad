@@ -18,6 +18,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # vgamepad's setup launches the ViGEmBus driver installer and waits for clicks, which hangs a
+  # build machine. Builds don't need the driver: the setup bundles its own copy.
+  VGAMEPAD_SKIP_VIGEMBUS_INSTALL: 'true'
   # Third-party downloads are pinned by checksum, so a changed file can never reach a release.
   VIGEM_NAME: ViGEmBus_1.22.0_x64_x86_arm64.exe
   VIGEM_URL: https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe
@@ -33,9 +36,9 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
           cache: pip
@@ -85,7 +88,7 @@ jobs:
         run: python tools/release_manifest.py --installer dist\CouchPadSetup.exe
 
       - name: Keep the build with this run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CouchPad-${{ github.ref_name }}
           path: |
