@@ -1,6 +1,7 @@
 import hashlib
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -256,3 +257,35 @@ def test_each_check_cleans_up_the_setup_that_installed_this_version(github, tmp_
     github.publish(manifest('1.0.0', url=github.base + '/x'))
     make_updater(github, tmp_path).run_once()
     assert not (folder / 'CouchPadSetup-1.0.0.exe').exists()
+
+
+# ---------- "Check for updates" ----------
+
+def test_manual_checks_are_visible_while_pending_and_leave_a_numbered_result(github, tmp_path):
+    github.publish(manifest('1.0.0', url=github.base + '/x'))
+    updater = make_updater(github, tmp_path)
+    updater.run_once()
+    assert updater.snapshot()['result'] is None  # automatic checks leave nothing for the window
+    updater.check_now()
+    assert updater.snapshot()['manual'] is True   # the window can say "Checking…" straight away
+    updater.start(first_delay=60)                 # the click wakes it long before that
+    deadline = time.monotonic() + 10
+    while updater.snapshot()['manual'] and time.monotonic() < deadline:
+        time.sleep(.02)
+    updater.close()
+    snap = updater.snapshot()
+    assert not snap['manual'] and snap['result'] == (1, 'up_to_date', '1.0.0')
+    del github.routes['/latest.json']
+    updater.run_once(manual=True)
+    number, kind, detail = updater.snapshot()['result']
+    assert (number, kind) == (2, 'error') and "Couldn't check" in detail
+
+
+def test_manual_check_finding_an_update_offers_it_rather_than_a_result(github, tmp_path):
+    update = local_update(github)
+    github.publish(manifest('1.0.1', url=update.url))
+    updater = make_updater(github, tmp_path)
+    updater.run_once(manual=True)
+    snap = updater.snapshot()
+    assert snap['state'] == 'ready' and snap['result'] is None
+    assert updater.events.get_nowait()[0] == 'available'

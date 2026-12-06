@@ -136,9 +136,13 @@ class PairingWindow:
 
     def __init__(self, root, *, code: str, port: int, scheme: str, fallback_host: str, fixed_host: str | None,
                  preview: bool, link, icon_path: Path, updater=None, auto_update: bool = True,
-                 just_updated: bool = False) -> None:
+                 just_updated: bool = False, on_updated_dismissed=None) -> None:
         self.root, self.link, self.code = root, link, code
         self.updater, self.auto_update, self.just_updated = updater, auto_update, just_updated
+        self.on_updated_dismissed = on_updated_dismissed
+        # Results of update checks from before this window opened aren't shown again.
+        result = updater.snapshot()['result'] if updater else None
+        self.result_seen = result[0] if result else None
         self.banner_key, self.banner_widgets = None, []
         self.port, self.scheme, self.fallback_host, self.fixed_host = port, scheme, fallback_host, fixed_host
         address = hotspot_address()
@@ -162,15 +166,15 @@ class PairingWindow:
         c = self.canvas = tk.Canvas(window, width=width, height=10, bg=BG, highlightthickness=0, bd=0)
         y = px(24)
 
-        # Header: logo, name, and whether input is real.
+        # Header: logo and name, plus a warning badge when input isn't real (--backend mock).
         self.logo = icon_image(icon_path, px(34))
         if self.logo: c.create_image(x0 - px(2), y + px(17), image=self.logo, anchor='w')
         c.create_text(x0 + px(40), y + px(17), text='CouchPad', anchor='w', fill=INK, font=(serif, -px(23), 'bold'))
-        badge = c.create_text(x1 - px(11), y + px(17), anchor='e', font=(sans, -px(11), 'bold'),
-                              text='PREVIEW · NO REAL INPUT' if preview else 'CONTROLLER READY',
-                              fill=ACCENT if preview else INK2)
-        left, top, right, bottom = c.bbox(badge)
-        c.tag_lower(rounded(c, left - px(11), top - px(5), right + px(11), bottom + px(5), px(10), fill=BG2), badge)
+        if preview:
+            badge = c.create_text(x1 - px(11), y + px(17), anchor='e', font=(sans, -px(11), 'bold'),
+                                  text='PREVIEW · NO REAL INPUT', fill=ACCENT)
+            left, top, right, bottom = c.bbox(badge)
+            c.tag_lower(rounded(c, left - px(11), top - px(5), right + px(11), bottom + px(5), px(10), fill=BG2), badge)
         y += px(34) + px(16)
         # The update banner appears here when needed and pushes everything below it down.
         self.banner_top, self.banner_space = y, px(62) + px(12)
@@ -202,7 +206,8 @@ class PairingWindow:
         ly = y + px(30)
         step('1', 'Turn on Mobile hotspot on this laptop', ly)
         self.chip_bg = None
-        self.chip = c.create_text(self.steps_right - px(10), ly, anchor='e', font=(sans, -px(12), 'bold'))
+        # Hotspot state, beside the settings button: long labels ("Needs internet") don't fit beside the title.
+        self.chip = c.create_text(self.steps_right - px(10), ly + px(58), anchor='e', font=(sans, -px(12), 'bold'))
         c.create_text(lx + px(22), ly + px(24), anchor='w', fill=INK3, font=small,
                       text='Windows Settings › Network & internet › Mobile hotspot')
         self.settings_button = PillButton(c, 'Open hotspot settings', self._open_settings, px(190), px(32), scale, BG2, body)
@@ -304,7 +309,7 @@ class PairingWindow:
         c.itemconfigure(self.chip, text=f'●  {label}', fill=OK if on else ACCENT)
         if self.chip_bg: c.delete(self.chip_bg)
         l, t, r, b = c.bbox(self.chip)
-        self.chip_bg = rounded(c, l - px(10), t - px(4), r + px(10), b + px(4), px(10), fill=SURFACE)
+        self.chip_bg = rounded(c, l - px(10), t - px(4), r + px(10), b + px(4), px(10), fill=SURFACE, tags='body')
         c.tag_lower(self.chip_bg, self.chip)
         ssid, clients = spot.get('ssid'), spot.get('clients')
         if on and ssid:
@@ -352,6 +357,17 @@ class PairingWindow:
         if snap and snap['state'] == 'downloading':
             return {'title': f'Downloading CouchPad {snap["version"]}…  {int(snap["progress"] * 20) * 5}%',
                     'sub': 'You can keep using CouchPad while it downloads.'}
+        if snap and snap['manual']:
+            return {'title': 'Checking for updates…', 'sub': 'This takes a few seconds.'}
+        result = snap['result'] if snap else None
+        if result and result[0] != self.result_seen:
+            number, kind, detail = result
+            ok = ('OK', lambda: self._dismiss_result(number))
+            if kind == 'up_to_date':
+                return {'title': 'CouchPad is up to date', 'sub': f'You have the latest version, {detail}.', 'primary': ok}
+            reason = detail.removeprefix("Couldn't check for updates: ")
+            return {'title': "Couldn't check for updates", 'sub': reason if len(reason) <= 64 else reason[:63] + '…',
+                    'secondary': ('Try again', self._check_again), 'primary': ok}
         if self.just_updated:
             return {'title': f'Updated to CouchPad {__version__}', 'sub': 'Thanks for keeping CouchPad up to date.',
                     'secondary': ("What's new", lambda: webbrowser.open(release_notes_url(__version__))),
@@ -401,6 +417,15 @@ class PairingWindow:
 
     def _dismiss_updated(self) -> None:
         self.just_updated = False
+        if self.on_updated_dismissed: self.on_updated_dismissed()  # so it stays gone when the window reopens
+        self._show_banner(self._banner_spec())
+
+    def _dismiss_result(self, number: int) -> None:
+        self.result_seen = number
+        self._show_banner(self._banner_spec())
+
+    def _check_again(self) -> None:
+        self.updater.check_now()
         self._show_banner(self._banner_spec())
 
     def _open_settings(self) -> None:

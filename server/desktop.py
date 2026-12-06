@@ -19,7 +19,7 @@ from .media import MediaController
 from .net import certificate, lan_ip
 from .pair_window import PairingWindow
 from .pairing import display, new_code, normalize
-from .updater import IdleTimer, Updater, launch_installer, remove_stale
+from .updater import IdleTimer, Updater, launch_installer, release_notes_url, remove_stale
 
 
 def data_directory() -> Path:
@@ -181,6 +181,7 @@ def main() -> None:
     errors: list[str] = []
     stopping = False
     pair_window = None
+    announce_update = args.updated  # the "Updated to x.y.z" banner, until its OK is clicked
     try:
         settings = Settings.load(folder / 'config.json')
         if args.port is not None:
@@ -225,7 +226,22 @@ def main() -> None:
             pair_window = PairingWindow(root, code=token, port=settings.port, scheme='https' if args.https else 'http',
                                         fallback_host=host, fixed_host=args.host or (host if args.https else None),
                                         preview=args.backend == 'mock', link=link, icon_path=STATIC / 'couchpad.ico',
-                                        updater=updater, auto_update=settings.auto_update, just_updated=args.updated)
+                                        updater=updater, auto_update=settings.auto_update,
+                                        just_updated=announce_update, on_updated_dismissed=update_announced)
+
+        def update_announced() -> None:
+            nonlocal announce_update
+            announce_update = False
+
+        def window_visible() -> bool:
+            return pair_window is not None and pair_window.exists() and bool(pair_window.window.winfo_viewable())
+
+        def check_for_updates() -> None:
+            """Open the window too: its banner shows the check's progress and result, which a
+            notification can't promise (Windows hides them in Do Not Disturb, or if turned off)."""
+            show_pairing()
+            updater.check_now()
+
         def stop() -> None:
             nonlocal stopping
             if stopping: return
@@ -244,7 +260,8 @@ def main() -> None:
         from .win_tray import WindowsTray
         tray = WindowsTray(root, [('Open CouchPad', show_pairing),
                                   ('Disconnect phone', link.disconnect),
-                                  ('Check for updates', updater.check_now),
+                                  ('Check for updates', check_for_updates),
+                                  (f"What's new in {__version__}", lambda: webbrowser.open(release_notes_url(__version__))),
                                   ('Open controller monitor', lambda: webbrowser.open(url.replace('/?', '/debug?'))),
                                   ('Open log folder', lambda: os.startfile(folder)), ('Exit CouchPad', stop)])
         root.protocol('WM_DELETE_WINDOW', stop)
@@ -276,6 +293,8 @@ def main() -> None:
                 tip = text
             while not updater.events.empty():
                 kind, detail = updater.events.get()
+                if window_visible():
+                    continue  # the window's banner already shows it
                 if kind == 'available':
                     when = ('It installs by itself when no phone is connected.' if settings.auto_update or detail.required
                             else 'Open CouchPad and click Update now.')
@@ -286,8 +305,7 @@ def main() -> None:
                     tray.notify("Couldn't check for updates", detail)
             snap = updater.snapshot()
             if snap['state'] == 'ready' and not updater.installing:
-                window_open = pair_window is not None and pair_window.exists() and pair_window.window.winfo_viewable()
-                unused = info is None and not window_open
+                unused = info is None and not window_visible()
                 if updater.install_requested or ((settings.auto_update or snap['required']) and idle.tick(unused)):
                     install_update(snap)
             root.after(1000, tick)

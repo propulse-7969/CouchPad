@@ -7,6 +7,7 @@ waits for CouchPad to close, replaces it, and relaunches it with --updated.
 """
 import hashlib
 import json
+import logging
 import os
 import queue
 import re
@@ -33,6 +34,7 @@ MAX_MANIFEST = 64 * 1024
 MAX_INSTALLER = 300 * 1024 * 1024
 SETUP_ARGS = ('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
 SHA256 = re.compile(r'[0-9a-f]{64}')
+log = logging.getLogger(__name__)
 
 
 class UpdateError(Exception):
@@ -210,7 +212,11 @@ class Updater:
         self.events: queue.SimpleQueue = queue.SimpleQueue()  # ('available'|'up_to_date'|'error', detail)
         self._lock = threading.Lock()
         self._state, self._update, self._path, self._progress, self._error = 'idle', None, None, 0., None
-        self._manual = False
+        self._manual = False            # "Check for updates" was clicked and that check hasn't started
+        self._manual_running = False    # ...or it is running now
+        # The outcome of the last manual check that found nothing to install, numbered so the window
+        # can tell a new result from one it has already shown: (number, 'up_to_date'|'error', detail).
+        self._result, self._checks = None, 0
         self._wake = threading.Event()
         self._stopped = False
         self._thread = None
@@ -224,7 +230,8 @@ class Updater:
             update = self._update
             return {'state': self._state, 'version': update.version if update else None,
                     'notes': update.notes if update else None, 'required': bool(update and update.required),
-                    'path': self._path, 'progress': self._progress, 'error': self._error}
+                    'path': self._path, 'progress': self._progress, 'error': self._error,
+                    'manual': self._manual or self._manual_running, 'result': self._result}
 
     # ---- control ----
     def start(self, first_delay: float = FIRST_CHECK_DELAY) -> None:
@@ -245,8 +252,18 @@ class Updater:
             for key, value in values.items():
                 setattr(self, '_' + key, value)
 
+    def _report(self, manual: bool, kind: str, detail) -> None:
+        """Tell the UI how a manual check ended; automatic checks stay quiet."""
+        if not manual: return
+        if kind != 'available':
+            with self._lock:
+                self._checks += 1
+                self._result = (self._checks, kind, detail)
+        self.events.put((kind, detail))
+
     def run_once(self, manual: bool = False) -> None:
         """One check: fetch latest.json, and download + verify a newer setup if there is one."""
+        log.info('Checking for updates (%s)', 'requested' if manual else 'automatic')
         # Right after an update, the setup that installed us may still have been running (and its
         # file locked) when CouchPad started; by the first check it has exited.
         remove_stale(self.folder, self.current)
@@ -257,27 +274,36 @@ class Updater:
         try:
             update = parse_manifest(fetch_manifest(self.manifest_url, self.opener), self.current, self.allowed_prefix)
             if update is None:
+                log.info('CouchPad %s is up to date', self.current)
                 self._set(state='up_to_date', update=None, path=None)
-                if manual: self.events.put(('up_to_date', self.current))
+                self._report(manual, 'up_to_date', self.current)
                 return
             if before['state'] == 'ready' and before['update'].version == update.version:
-                if manual: self.events.put(('available', update))
+                log.info('CouchPad %s is already downloaded and ready', update.version)
+                self._report(manual, 'available', update)
                 return
+            log.info('Downloading CouchPad %s', update.version)
             self._set(state='downloading', update=update, progress=0.)
             path = download(update, self.folder, lambda done: self._set(progress=done), self.opener)
+            log.info('CouchPad %s is downloaded and verified', update.version)
             self._set(state='ready', path=path, progress=1.)
             self.events.put(('available', update))
         except UpdateError as error:
+            log.warning('Update check failed: %s', error)
             if before['state'] == 'ready':  # keep offering the verified download we already have
                 self._set(state='ready', update=before['update'], path=before['path'], progress=1., error=str(error))
             else:
                 self._set(state='error', error=str(error))
-            if manual: self.events.put(('error', str(error)))
+            self._report(manual, 'error', str(error))
 
     def _loop(self, first_delay: float) -> None:
         self._wake.wait(first_delay)
         while not self._stopped:
             self._wake.clear()
-            manual, self._manual = self._manual, False
-            self.run_once(manual)
+            manual = self._manual_running = self._manual  # set before clearing, so 'manual' never blinks off
+            self._manual = False
+            try:
+                self.run_once(manual)
+            finally:  # after run_once has stored the result, so the window never sees neither
+                self._manual_running = False
             self._wake.wait(RETRY_INTERVAL if self.snapshot()['state'] == 'error' else CHECK_INTERVAL)
