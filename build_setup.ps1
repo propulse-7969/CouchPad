@@ -25,6 +25,7 @@ try {
     }
 
     $version = (& $Python -c "import server; print(server.__version__)").Trim()
+    $fileVersion = (& $Python -c "from server.version import windows_tuple as w; import server; print('.'.join(map(str, w(server.__version__))))").Trim()
     Write-Host "Building CouchPad $version setup"
 
     # The app goes to a staging folder, so this works even while CouchPad runs from dist\.
@@ -36,7 +37,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Installer artwork failed." }
 
     $ErrorActionPreference = 'Continue'
-    & $Iscc /Qp "/DAppVersion=$version" "/DRoot=$PSScriptRoot" "/DSourceExe=$stage\CouchPad.exe" `
+    & $Iscc /Qp "/DAppVersion=$version" "/DFileVersion=$fileVersion" "/DRoot=$PSScriptRoot" "/DSourceExe=$stage\CouchPad.exe" `
         "/DDriverSetup=$DriverSetup" "/DArtDir=$art" installer\CouchPad.iss
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'

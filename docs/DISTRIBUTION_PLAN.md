@@ -86,6 +86,11 @@ No servers, no databases, no accounts beyond your GitHub account.
 ViGEmBus 1.22.0 (installed only if missing), firewall rule, uninstaller, restart prompt and a
 themed dark wizard. Inno Setup is free.
 
+> **Status (2026-12-06): done.** Per-user install with a single elevated step (old all-users
+> install removal, driver, firewall) that runs only when needed. Tested: fresh install (one
+> prompt), silent update with app closed (no prompt, ~2 s, relaunch with `--updated`), silent
+> update with app running (waits 30 s, aborts untouched).
+
 **Decided: per-user install** to `%LOCALAPPDATA%\Programs\CouchPad`, so updates never need
 admin rights and can be silent. To change in Phase 1:
 

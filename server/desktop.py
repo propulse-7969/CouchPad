@@ -108,6 +108,8 @@ def main() -> None:
     parser.add_argument('--host')
     parser.add_argument('--https', action='store_true')
     parser.add_argument('--self-test', type=Path, help=argparse.SUPPRESS)
+    # Passed by the installer after a silent update, so the app can say "Updated to x.y.z".
+    parser.add_argument('--updated', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.self_test:
         try: self_test(args.self_test)

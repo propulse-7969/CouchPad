@@ -23,10 +23,16 @@ Output is a single `dist\CouchPad.exe` built with PyInstaller's windowless optio
 
 ### Setup installer (for sharing)
 
-`dist\CouchPadSetup.exe` installs CouchPad with a Start-menu entry and uninstaller, adds a
-Windows Firewall rule (private and public networks, since phones on the laptop's hotspot
-arrive on a public-profile network), installs the ViGEmBus driver if it is missing, and
-offers a restart if the driver needs one. It asks for administrator rights once.
+`dist\CouchPadSetup.exe` installs CouchPad **per user** in `%LOCALAPPDATA%\Programs\CouchPad`
+(Start-menu entry, uninstaller, MIT license page) without administrator rights. One Windows
+permission prompt appears only when something system-wide is needed: installing the ViGEmBus
+driver if it is missing, adding the firewall rule (private and public networks, since phones
+on the laptop's hotspot arrive on a public-profile network), or removing an old all-users
+install. It offers a restart if the driver needs one.
+
+Updates reuse the same file silently: `CouchPadSetup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
+waits up to 30 s for CouchPad to exit, replaces it, and relaunches it with `--updated`.
+Add `/LOG="path"` to record what it did.
 
 ```powershell
 winget install JRSoftware.InnoSetup          # once
