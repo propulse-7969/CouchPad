@@ -1,0 +1,116 @@
+name: Release
+
+# Push a tag such as v1.0.1 (see tools/bump.py) to publish a GitHub Release with
+# CouchPadSetup.exe, its checksum, and latest.json, which installed copies use to update themselves.
+#
+# Run it by hand from the Actions tab for a dry run: everything is built and attached to the run
+# as an artifact, and nothing is published.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write  # create the release; nothing else
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Third-party downloads are pinned by checksum, so a changed file can never reach a release.
+  VIGEM_NAME: ViGEmBus_1.22.0_x64_x86_arm64.exe
+  VIGEM_URL: https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe
+  VIGEM_SHA256: 89220A7865076B342892F98865F3499FB7C4CFD673159E89D352C360FD014C6A
+  INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe
+  INNO_SHA256: 9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Check the tag matches the version in the code
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          $code = (python -c "import server; print(server.__version__)").Trim()
+          $tag = '${{ github.ref_name }}'.TrimStart('v')
+          if ($tag -ne $code) { throw "Tag v$tag doesn't match server/__init__.py ($code). Run tools/bump.py, commit, then tag." }
+          "Releasing $code"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-build.txt -r requirements-dev.txt
+
+      - name: Tests
+        run: |
+          python -m pytest -q
+          python tests/smoke_server.py
+
+      - name: Download the ViGEmBus driver installer (pinned)
+        run: |
+          Invoke-WebRequest $env:VIGEM_URL -OutFile $env:VIGEM_NAME
+          $hash = (Get-FileHash $env:VIGEM_NAME -Algorithm SHA256).Hash
+          if ($hash -ne $env:VIGEM_SHA256) { throw "ViGEmBus checksum mismatch: $hash" }
+
+      - name: Install Inno Setup (pinned)
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest $env:INNO_URL -OutFile $setup
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($hash -ne $env:INNO_SHA256) { throw "Inno Setup checksum mismatch: $hash" }
+          Start-Process -Wait -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER'
+
+      - name: Build CouchPad.exe and CouchPadSetup.exe
+        run: ./build_setup.ps1 -Python (Get-Command python).Source -DriverSetup $env:VIGEM_NAME
+
+      - name: Self-test the packaged app
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'selftest.json'
+          Start-Process -Wait -FilePath build\stage\CouchPad.exe -ArgumentList '--self-test', $report
+          Get-Content $report
+          if (-not (Get-Content $report -Raw | ConvertFrom-Json).ok) { throw 'Packaged self-test failed.' }
+
+      - name: Write latest.json and the checksum
+        run: python tools/release_manifest.py --installer dist\CouchPadSetup.exe
+
+      - name: Keep the build with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: CouchPad-${{ github.ref_name }}
+          path: |
+            dist/CouchPadSetup.exe
+            dist/CouchPadSetup.exe.sha256
+            dist/latest.json
+          if-no-files-found: error
+
+      - name: Publish the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $version = $tag.TrimStart('v')
+          $sha = (Get-Content dist\CouchPadSetup.exe.sha256).Split(' ')[0]
+          $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
+          @"
+          ## Install
+          Download **CouchPadSetup.exe** below and run it. CouchPad isn't code-signed, so Windows may say
+          *"Windows protected your PC"*: click **More info → Run anyway**. Already installed? CouchPad updates itself.
+
+          SHA-256 of ``CouchPadSetup.exe``: ``$sha``
+
+          "@ | Set-Content $notes -Encoding utf8
+          $kind = if ($version -match '-') { '--prerelease' } else { '--latest' }
+          gh release create $tag dist/CouchPadSetup.exe dist/CouchPadSetup.exe.sha256 dist/latest.json `
+            --title "CouchPad $version" --notes-file $notes --generate-notes --verify-tag $kind

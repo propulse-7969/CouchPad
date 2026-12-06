@@ -32,13 +32,24 @@ def self_test(report: Path) -> None:
     import qrcode
     import pynput.keyboard._win32
     import pynput.mouse._win32
-    import vgamepad
+    import importlib.util
     import uvicorn.protocols.websockets.websockets_sansio_impl
     from .win_tray import NotifyIconData
     assert (STATIC / 'index.html').is_file()
     assert (STATIC / 'js' / 'main.js').is_file()
     assert (STATIC / 'couchpad.ico').is_file()
-    assert qrcode.QRCode and vgamepad.VX360Gamepad
+    assert qrcode.QRCode
+    # vgamepad must be bundled with its client DLL. Importing it connects to the ViGEmBus driver,
+    # which build machines (and PCs before setup) don't have, so that is reported, not required.
+    spec = importlib.util.find_spec('vgamepad')
+    assert spec and spec.origin, 'vgamepad is not bundled'
+    client = Path(spec.origin).parent / 'win' / 'vigem' / 'client' / 'x64' / 'ViGEmClient.dll'
+    assert client.is_file(), f'ViGEmClient.dll is not bundled ({client})'
+    try:
+        import vgamepad
+        driver = bool(vgamepad.VX360Gamepad)
+    except Exception:
+        driver = False
     root = tkinter.Tk()
     root.withdraw()
     from .win_tray import WindowsTray
@@ -97,7 +108,7 @@ def self_test(report: Path) -> None:
     report.write_text(json.dumps({'ok': True, 'frozen': bool(getattr(sys, 'frozen', False)),
                                  'assets': str(STATIC), 'tray_structure_bytes': ctypes.sizeof(NotifyIconData),
                                  'tray_callback': True, 'window': True, 'http': True, 'websocket': True,
-                                 'shutdown_neutral': True}), encoding='utf-8')
+                                 'shutdown_neutral': True, 'driver': driver}), encoding='utf-8')
 
 
 def main() -> None:

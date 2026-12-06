@@ -3,6 +3,9 @@ import re
 
 from . import __version__
 
+# Installs older than this must update (no "Later"). Raise it for security or protocol-breaking fixes.
+MIN_SUPPORTED = '1.0.0'
+
 PATTERN = re.compile(r'^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$')
 
 

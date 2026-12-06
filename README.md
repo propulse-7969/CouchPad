@@ -138,8 +138,15 @@ git tag v1.0.1
 git push origin main v1.0.1
 ```
 
+Pushing the tag runs `.github/workflows/release.yml` on GitHub Actions: it checks the tag
+matches the code, runs the tests, builds `CouchPadSetup.exe` (downloading ViGEmBus and Inno
+Setup pinned by checksum), self-tests the packaged app, and publishes a GitHub Release with
+`CouchPadSetup.exe`, its `.sha256`, and `latest.json` for the in-app updater. Versions with a
+suffix such as `1.2.0-beta.1` are published as pre-releases. Run the workflow by hand from the
+Actions tab for a dry run that builds everything without publishing.
+
 `build_exe.ps1` writes the version into `CouchPad.exe` (Properties → Details) and
-`build_setup.ps1` into the installer.
+`build_setup.ps1` into the installer. `.github/workflows/ci.yml` tests and builds every push.
 
 ## Development
 

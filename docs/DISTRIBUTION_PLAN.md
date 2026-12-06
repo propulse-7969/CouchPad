@@ -150,6 +150,10 @@ don't, so **only the first install** shows the warning.
 
 ## 5. CI/CD (GitHub Actions — free for public repos, including Windows runners)
 
+> **Status (2026-12-06): built.** `.github/workflows/ci.yml` and `release.yml`, plus
+> `tools/release_manifest.py` (writes `latest.json` + `.sha256`). Third-party downloads are pinned
+> by SHA-256; `workflow_dispatch` gives a no-publish dry run.
+
 | Workflow | Trigger | Steps |
 |---|---|---|
 | `ci.yml` | Every push / pull request | Windows runner → `pytest` → smoke test → build exe → `--self-test` |
