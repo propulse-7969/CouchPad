@@ -24,6 +24,9 @@ build-source-test.json
 config.json
 certs/
 
+#design docs
+docs/
+
 # Editors and OS
 .vscode/
 .idea/

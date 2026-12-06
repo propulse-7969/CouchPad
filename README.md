@@ -158,7 +158,8 @@ python -m venv .venv
   needs [Inno Setup](https://jrsoftware.org/isinfo.php) and the [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases)
   setup in the project folder.
 - **Release:** `python tools/bump.py patch`, commit, then push a `vX.Y.Z` tag. GitHub Actions builds,
-  tests, and publishes the release, and installed copies update from it automatically.
+  tests, and publishes the release, and installed copies update from it automatically. Step-by-step
+  guide: [docs/RELEASING.md](docs/RELEASING.md).
 - Installing the `vgamepad` package launches its own driver installer if the driver is missing; set
   `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true` to skip it.
 
