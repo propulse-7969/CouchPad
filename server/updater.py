@@ -159,14 +159,29 @@ def remove_stale(folder: Path, current: str = __version__) -> None:
             pass
 
 
+def clean_environment(environ=None) -> dict:
+    """Our environment minus PyInstaller's bookkeeping, for programs that may start CouchPad again.
+
+    A packaged CouchPad finds its unpacked files through _PYI_* variables. The setup inherits them
+    and passes them to the CouchPad it relaunches, which then looks for Python in the old copy's
+    (already deleted) temp folder: "Failed to load Python DLL". Dropping them, plus PyInstaller's
+    own reset switch, makes the relaunched copy start fresh.
+    """
+    env = {key: value for key, value in (os.environ if environ is None else environ).items()
+           if not key.upper().startswith('_PYI_') and key.upper() != '_MEIPASS2'}
+    env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
+    return env
+
+
 def launch_installer(path: Path, log: Path) -> None:
     """Start the setup so it outlives CouchPad; it waits for CouchPad to exit before replacing it."""
     args = [str(path), *SETUP_ARGS, f'/LOG={log}']
     detached = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    env = clean_environment()
     try:
-        subprocess.Popen(args, creationflags=detached | 0x01000000, close_fds=True)  # | CREATE_BREAKAWAY_FROM_JOB
+        subprocess.Popen(args, creationflags=detached | 0x01000000, close_fds=True, env=env)  # | CREATE_BREAKAWAY_FROM_JOB
     except OSError:  # not allowed to leave a job object: still fine, setup runs detached
-        subprocess.Popen(args, creationflags=detached, close_fds=True)
+        subprocess.Popen(args, creationflags=detached, close_fds=True, env=env)
 
 
 class IdleTimer:
@@ -232,6 +247,9 @@ class Updater:
 
     def run_once(self, manual: bool = False) -> None:
         """One check: fetch latest.json, and download + verify a newer setup if there is one."""
+        # Right after an update, the setup that installed us may still have been running (and its
+        # file locked) when CouchPad started; by the first check it has exited.
+        remove_stale(self.folder, self.current)
         with self._lock:
             before = {'state': self._state, 'update': self._update, 'path': self._path}
         if before['state'] != 'ready':

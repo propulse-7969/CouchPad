@@ -71,8 +71,11 @@ def connected_for(since: float) -> str:
 class PillButton(tk.Canvas):
     """The phone app's physical key: a raised face over a darker lip; the face sinks when pressed."""
 
-    def __init__(self, master, text, command, width, height, scale, bg, font, primary=False):
+    def __init__(self, master, text, command, width, height, scale, bg, font, primary=False, arm_delay=0.):
         self.lip = max(2, round(3 * scale))
+        # Ignore activation briefly after appearing, so a button that pops up under the cursor
+        # (e.g. the update banner changing) can't be triggered by a click meant for what was there.
+        self.armed_at = time.monotonic() + arm_delay
         super().__init__(master, width=width, height=height + self.lip, bg=bg, highlightthickness=0,
                          bd=0, takefocus=1, cursor='hand2')
         self.command, self.primary, self.enabled = command, primary, True
@@ -111,9 +114,9 @@ class PillButton(tk.Canvas):
         was = self.pressed
         self._sink(False)
         inside = 0 <= event.x < self.winfo_width() and 0 <= event.y < self.winfo_height()
-        if was and inside and self.enabled: self.command()
+        if was and inside and self.enabled and time.monotonic() >= self.armed_at: self.command()
     def _key(self, _):
-        if self.enabled: self.command()
+        if self.enabled and time.monotonic() >= self.armed_at: self.command()
     def _focus(self, event):
         # Ring only for keyboard (Tab) focus, like :focus-visible on the phone.
         self.focused = event.type == tk.EventType.FocusIn and not self.by_mouse
@@ -386,7 +389,8 @@ class PairingWindow:
             if key_name not in spec:
                 continue
             label, command = spec[key_name]
-            button = PillButton(c, label, command, px(112), px(32), self.scale, BANNER, self.fonts['body'], primary=primary)
+            button = PillButton(c, label, command, px(112), px(32), self.scale, BANNER, self.fonts['body'],
+                                primary=primary, arm_delay=1.)
             c.create_window(right, mid + px(1), window=button, anchor='e', tags='banner')
             self.banner_widgets.append(button)
             right -= px(112) + px(10)

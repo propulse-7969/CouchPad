@@ -4,7 +4,7 @@ import logging
 import sys
 from urllib.parse import urlencode
 from .app import create_app
-from .config import Settings
+from .config import Settings, SettingsError
 from .gamepad.mock_backend import MockBackend
 from .media import MediaController
 from .net import certificate, lan_ip
@@ -21,7 +21,8 @@ def main() -> None:
     parser.add_argument('--allow-takeover', action='store_true')
     args = parser.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format='%(levelname)s %(message)s')
-    settings = Settings.load()
+    try: settings = Settings.load()
+    except SettingsError as error: parser.exit(1, f'{error}\n')
     if args.port is not None: settings = settings.model_copy(update={'port': args.port})
     settings = Settings.model_validate(settings.model_dump())
     settings.allow_takeover |= args.allow_takeover

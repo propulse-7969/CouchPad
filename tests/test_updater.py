@@ -227,13 +227,32 @@ def test_idle_timer_needs_uninterrupted_idle_time():
 def test_installer_is_started_detached_and_silent(monkeypatch, tmp_path):
     calls = []
 
-    def popen(args, creationflags, close_fds):
-        calls.append((args, creationflags))
+    def popen(args, creationflags, close_fds, env):
+        calls.append((args, creationflags, env))
         if creationflags & 0x01000000:
             raise PermissionError('breakaway not allowed')
 
     monkeypatch.setattr(up.subprocess, 'Popen', popen)
+    monkeypatch.setenv('_PYI_APPLICATION_HOME_DIR', r'C:\Temp\_MEI12345')  # as inside a packaged CouchPad
+    monkeypatch.setenv('_PYI_PARENT_PROCESS_LEVEL', '1')
     launch_installer(tmp_path / 'CouchPadSetup-1.0.1.exe', tmp_path / 'update.log')
-    (args, first), (_, second) = calls
+    (args, first, env), (_, second, _) = calls
     assert args[1:] == ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', f'/LOG={tmp_path / "update.log"}']
     assert first & 0x01000000 and not second & 0x01000000 and second & 0x00000008  # retried without breakaway
+    # The relaunched CouchPad must not inherit the old copy's unpack folder ("Failed to load Python DLL").
+    assert not any(key.upper().startswith('_PYI_') for key in env)
+    assert env['PYINSTALLER_RESET_ENVIRONMENT'] == '1' and env.get('PATH')
+
+
+def test_clean_environment_keeps_everything_else():
+    env = up.clean_environment({'PATH': 'x', 'TEMP': 'y', '_PYI_ARCHIVE_FILE': 'z', '_MEIPASS2': 'w', '_pyi_lower': 'v'})
+    assert env == {'PATH': 'x', 'TEMP': 'y', 'PYINSTALLER_RESET_ENVIRONMENT': '1'}
+
+
+def test_each_check_cleans_up_the_setup_that_installed_this_version(github, tmp_path):
+    folder = tmp_path / 'updates'
+    folder.mkdir()
+    (folder / 'CouchPadSetup-1.0.0.exe').write_bytes(b'locked at startup, free by now')
+    github.publish(manifest('1.0.0', url=github.base + '/x'))
+    make_updater(github, tmp_path).run_once()
+    assert not (folder / 'CouchPadSetup-1.0.0.exe').exists()

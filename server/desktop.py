@@ -13,7 +13,7 @@ import webbrowser
 
 from . import __version__
 from .app import STATIC, ControllerLink, create_app
-from .config import Settings
+from .config import Settings, SettingsError
 from .gamepad.mock_backend import MockBackend
 from .media import MediaController
 from .net import certificate, lan_ip
@@ -146,21 +146,35 @@ def main() -> None:
         root.iconbitmap(default=str(STATIC / 'couchpad.ico'))  # pairing window and dialogs
     except tk.TclError:
         pass
+    folder = data_directory()
+    folder.mkdir(parents=True, exist_ok=True)
+    log_path = folder / 'couchpad.log'
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
     kernel.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
     kernel.CreateMutexW.restype = ctypes.c_void_p
     kernel.CloseHandle.argtypes = [ctypes.c_void_p]
-    mutex = kernel.CreateMutexW(None, False, 'Local\\CouchPad.Tray')
-    if not mutex: raise ctypes.WinError(ctypes.get_last_error())
-    if ctypes.get_last_error() == 183:
-        messagebox.showinfo('CouchPad is already running', 'Use the CouchPad icon in the system tray (including the hidden icons arrow).')
-        kernel.CloseHandle(mutex)
-        root.destroy()
-        return
-    folder = data_directory()
-    folder.mkdir(parents=True, exist_ok=True)
+    # One CouchPad per Windows session. Right after an update the setup relaunches us while the old
+    # copy may still be finishing its exit, so wait for it instead of giving up.
+    deadline = time.monotonic() + (20 if args.updated else 0)
+    while True:
+        mutex = kernel.CreateMutexW(None, False, 'Local\\CouchPad.Tray')
+        if not mutex: raise ctypes.WinError(ctypes.get_last_error())
+        if ctypes.get_last_error() != 183:  # ERROR_ALREADY_EXISTS
+            break
+        kernel.CloseHandle(mutex)  # don't keep the other copy's mutex alive while waiting
+        if time.monotonic() >= deadline:
+            try:
+                with log_path.open('a', encoding='utf-8') as log:
+                    log.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} INFO Another CouchPad is already running; '
+                              f'this one exits{" (after waiting 20 s following an update)" if args.updated else ""}\n')
+            except OSError:
+                pass
+            if not args.updated:
+                messagebox.showinfo('CouchPad is already running', 'Use the CouchPad icon in the system tray (including the hidden icons arrow).')
+            root.destroy()
+            return
+        time.sleep(.25)
     os.chdir(folder)
-    log_path = folder / 'couchpad.log'
     handler = RotatingFileHandler(log_path, maxBytes=1_000_000, backupCount=2, encoding='utf-8')
     logging.basicConfig(level=logging.INFO, handlers=[handler], format='%(asctime)s %(levelname)s %(message)s', force=True)
     server = worker = backend = media = tray = updater = None
@@ -294,6 +308,9 @@ def main() -> None:
 
         root.after(100, ready)
         root.mainloop()
+    except SettingsError as error:
+        logging.error('Desktop startup failed: %s', error)
+        messagebox.showerror('CouchPad settings problem', f'{error}\n\nLog: {log_path}')
     except Exception as error:
         logging.exception('Desktop startup failed')
         messagebox.showerror('CouchPad could not start', f'{error}\n\nFor the real controller, install ViGEmBus.\nTry --backend mock for a preview.\n\nLog: {log_path}')

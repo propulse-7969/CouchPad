@@ -1,8 +1,14 @@
 """Runtime settings loaded from optional config.json."""
 import json
+import logging
 from pathlib import Path
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .pairing import CODE_PATTERN
+
+
+class SettingsError(ValueError):
+    """config.json exists but can't be used; the message tells the user how to fix it."""
+
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -20,5 +26,25 @@ class Settings(BaseModel):
 
     @classmethod
     def load(cls, path: Path = Path('config.json')) -> 'Settings':
-        """Load defaults or validate the supplied configuration."""
-        return cls(**json.loads(path.read_text())) if path.exists() else cls()
+        """Defaults, overridden by config.json if present.
+
+        Settings this version doesn't know (written by a newer or older CouchPad) are ignored and
+        logged rather than stopping CouchPad from starting.
+        """
+        if not path.exists():
+            return cls()
+        try:
+            data = json.loads(path.read_text(encoding='utf-8-sig'))
+        except (OSError, ValueError) as error:
+            raise SettingsError(f"{path} isn't valid JSON ({error}).\n\nFix it, or delete it to use the defaults.") from error
+        if not isinstance(data, dict):
+            raise SettingsError(f'{path} must contain a JSON object, like {{"port": 8765}}.\n\nFix it, or delete it to use the defaults.')
+        unknown = sorted(set(data) - set(cls.model_fields))
+        if unknown:
+            logging.warning('Ignoring settings this version of CouchPad does not use in %s: %s', path, ', '.join(unknown))
+        try:
+            return cls(**{key: value for key, value in data.items() if key in cls.model_fields})
+        except ValidationError as error:
+            problems = '\n'.join(f"  {'.'.join(map(str, item['loc']))}: {item['msg']}" for item in error.errors())
+            raise SettingsError(f'{path} has a setting CouchPad can\'t use:\n{problems}\n\n'
+                                'Fix it, or delete the file to use the defaults.') from error
