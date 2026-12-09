@@ -1,0 +1,11 @@
+export const REPO = 'https://github.com/propulse-7969/CouchPad';
+export const RELEASES = `${REPO}/releases`;
+export const LATEST = `${REPO}/releases/latest`;
+export const DOWNLOAD = `${REPO}/releases/latest/download/CouchPadSetup.exe`;
+export const CHECKSUM = `${REPO}/releases/latest/download/CouchPadSetup.exe.sha256`;
+export const ISSUES = `${REPO}/issues`;
+export const LICENSE = `${REPO}/blob/main/LICENSE`;
+export const LINKEDIN = 'https://www.linkedin.com/in/om-utkarsh-39763a289/';
+export const EMAIL = 'omutkarsh2005@gmail.com';
+export const GITHUB_PROFILE = 'https://github.com/propulse-7969';
+export const API_LATEST = 'https://api.github.com/repos/propulse-7969/CouchPad/releases/latest';

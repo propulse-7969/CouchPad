@@ -5,7 +5,9 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ['site/**', '.github/workflows/pages.yml']  # the website has its own workflow
   pull_request:
+    paths-ignore: ['site/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
