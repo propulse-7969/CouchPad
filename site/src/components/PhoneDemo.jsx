@@ -1,8 +1,11 @@
 import {useEffect, useRef, useState} from 'react';
-import {Back, Chevron, Couch, Forward, Minus, Moon, Mute, Next, Play, Plus, Prev, ZoomIn, ZoomOut} from './Icons.jsx';
+import {Arrow, Back, Backspace, Chevron, Couch, Cross, Forward, Fullscreen, Minus, Moon, Mute, Next, Play, Plus, Prev, Sliders, ZoomIn, ZoomOut} from './Icons.jsx';
 import {buzz, reducedMotion} from '../hooks.js';
 
 const MODES = ['Gamepad', 'Media', 'Touchpad'];
+// As in the app: the gamepad is held sideways, media and touchpad upright.
+const ORIENTATION = {Gamepad: 'landscape', Media: 'portrait', Touchpad: 'portrait'};
+const FADE = 160, TURN = 560; // ms: the screen fades out, the phone turns, the new layout fades in
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 /** A key that inverts the instant it's pressed, like the app's: no transition, a buzz on Android. */
@@ -143,7 +146,7 @@ function Media() {
   );
 }
 
-/** The touchpad: a dot follows the finger, as on the phone. */
+/** The touchpad, as on the phone held upright: the pad, zoom keys, and the keyboard row below. */
 function Touchpad() {
   const [dot, setDot] = useState(null);
   const place = event => {
@@ -163,23 +166,81 @@ function Touchpad() {
         <Key label="Zoom out"><ZoomOut /></Key>
         <Key label="Zoom in"><ZoomIn /></Key>
       </div>
+      <div className="compose">
+        <span className="field"><i />Type</span>
+        <Key label="Clear"><Cross /></Key>
+      </div>
+      <div className="keys">
+        <Key>Esc</Key><Key>Tab</Key><Key className="wide">Space</Key><Key label="Backspace"><Backspace /></Key><Key>Enter</Key>
+      </div>
+      <div className="keys">
+        <Key label="Left arrow" className="arrow-left"><Arrow /></Key><Key label="Up arrow" className="arrow-up"><Arrow /></Key>
+        <Key label="Down arrow" className="arrow-down"><Arrow /></Key><Key label="Right arrow"><Arrow /></Key>
+      </div>
     </div>
   );
 }
 
-/** A landscape phone running CouchPad, tilting gently toward the pointer. */
+function Tabs({mode, choose}) {
+  return (
+    <nav className="tabs" aria-label="Demo mode">
+      {MODES.map(name => (
+        <button key={name} type="button" className={name === mode ? 'selected' : ''}
+                aria-pressed={name === mode} onClick={() => choose(name)}>{name}</button>
+      ))}
+    </nav>
+  );
+}
+
+/** A phone running CouchPad. It turns upright for Media and Touchpad, as the app asks you to, and
+    tilts gently toward the pointer. */
 export default function PhoneDemo() {
-  const [mode, setMode] = useState('Gamepad');
+  const [mode, setMode] = useState('Gamepad');     // the selected tab
+  const [shown, setShown] = useState('Gamepad');   // what the screen shows (follows mode after the fade)
+  const [fading, setFading] = useState(false);
   const [latency, setLatency] = useState(7);
+  const [stage, setStage] = useState(null);       // phone and stage sizes, from the space available
+  const demo = useRef(null);
   const phone = useRef(null);
   const tilt = useRef(false);
+  const timers = useRef([]);
+  const orientation = ORIENTATION[shown];
 
   useEffect(() => {
     tilt.current = matchMedia('(hover: hover) and (pointer: fine)').matches && !reducedMotion();
     // The readout drifts like the app's live latency (it pings every couple of seconds).
     const timer = setInterval(() => setLatency(5 + Math.floor(Math.random() * 5)), 2200);
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); timers.current.forEach(clearTimeout); };
   }, []);
+
+  // Landscape, the phone spans the stage.
+  useEffect(() => {
+    const measure = () => {
+      const width = demo.current.clientWidth;
+      const long = Math.max(200, width - (width < 560 ? 18 : 36)), short = long / 2.1;
+      // Upright it may stand taller than the landscape phone is wide, so its screen stays readable.
+      const upright = width < 560 ? Math.min(560, long * 1.45) : Math.min(660, Math.max(short * 1.9, 420));
+      setStage({long, short, upright});
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(demo.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const choose = next => {
+    if (next === mode) return;
+    buzz(8);
+    setMode(next);
+    timers.current.forEach(clearTimeout);
+    if (reducedMotion()) { setShown(next); return; }
+    const turns = ORIENTATION[next] !== ORIENTATION[shown];
+    setFading(true);
+    timers.current = [
+      setTimeout(() => setShown(next), FADE),
+      setTimeout(() => setFading(false), FADE + (turns ? TURN : 60)),
+    ];
+  };
 
   const lean = event => {
     if (!tilt.current || event.buttons) return; // hold still while a stick or trigger is in use
@@ -193,25 +254,45 @@ export default function PhoneDemo() {
     phone.current?.style.setProperty('--rx', '3deg');
   };
 
+  const upright = orientation === 'portrait';
+  const style = stage && {
+    '--long': `${stage.long}px`,
+    '--stage': `${(upright ? stage.upright : stage.short) + 48}px`,
+    '--scale': upright ? stage.upright / stage.long : 1,
+  };
+
   return (
-    <div className="demo" onPointerMove={lean} onPointerLeave={settle}>
+    <div className={`demo ${orientation}`} ref={demo} style={style ?? undefined}
+         onPointerMove={lean} onPointerLeave={settle}>
       <div className="phone" ref={phone}>
         <div className="screen">
-          <header className="app-head">
-            <Couch className="mark" />
-            <span className="latency"><i />{latency} ms</span>
-            <nav className="tabs" aria-label="Demo mode">
-              {MODES.map(name => (
-                <button key={name} type="button" className={name === mode ? 'selected' : ''}
-                        aria-pressed={name === mode} onClick={() => { setMode(name); buzz(8); }}>{name}</button>
-              ))}
-            </nav>
-            <span className="head-icon" aria-hidden="true"><Moon /></span>
-          </header>
-          <div className="band" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-          {mode === 'Gamepad' && <Gamepad />}
-          {mode === 'Media' && <Media />}
-          {mode === 'Touchpad' && <Touchpad />}
+          <div className={`ui ${orientation}${fading ? ' fading' : ''}`}>
+            {upright ? (
+              <header className="app-head tall">
+                <div className="head-row">
+                  <Couch className="mark" />
+                  <span className="latency"><i />{latency} ms</span>
+                  <span className="head-icons" aria-hidden="true">
+                    <span className="head-icon"><Moon /></span>
+                    <span className="head-icon"><Fullscreen /></span>
+                    <span className="head-icon"><Sliders /></span>
+                  </span>
+                </div>
+                <Tabs mode={mode} choose={choose} />
+              </header>
+            ) : (
+              <header className="app-head">
+                <Couch className="mark" />
+                <span className="latency"><i />{latency} ms</span>
+                <Tabs mode={mode} choose={choose} />
+                <span className="head-icon" aria-hidden="true"><Moon /></span>
+              </header>
+            )}
+            <div className="band" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+            {shown === 'Gamepad' && <Gamepad />}
+            {shown === 'Media' && <Media />}
+            {shown === 'Touchpad' && <Touchpad />}
+          </div>
         </div>
       </div>
     </div>

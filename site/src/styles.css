@@ -11,7 +11,7 @@
  --font:"Barlow","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
  --red:#e4572e;--amber:#f3a712;--green:#29a36a;--blue:#2e6fd8;--violet:#8a4fd1;
- --gutter:clamp(20px,5vw,48px);--wide:1200px;
+ --gutter:clamp(20px,5vw,48px);--wide:1280px;
 }
 /* Light: the manual's page. */
 :root,[data-theme=light]{
@@ -81,7 +81,6 @@ svg.mark{width:40px;height:28px;flex:none}
 .key.square svg{width:22px;height:22px}
 .key .brand{width:20px;height:20px}
 
-.label{display:inline-flex;align-items:center;gap:10px;margin:0 0 16px;font:700 13px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
 
 /* ---------- Header ---------- */
 .site-head{position:sticky;top:0;z-index:50;background:var(--page)}
@@ -101,34 +100,48 @@ svg.mark{width:40px;height:28px;flex:none}
 @media (max-width:420px){.head-actions .compact span{display:none}.head-actions .compact{width:44px;padding:0}}
 
 /* ---------- Hero ---------- */
-.hero{max-width:var(--wide);margin:0 auto;padding:64px var(--gutter) 64px;display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);align-items:center;gap:20px 48px}
-.hero-title{grid-column:1/-1}
-h1{font:800 italic clamp(50px,8.6vw,124px)/.92 var(--font);letter-spacing:-.03em;margin:0}
+/* Two columns: the words on the left, the phone beside them, centred on the whole column. */
+.hero{max-width:var(--wide);margin:0 auto;padding:56px var(--gutter) 64px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:30px 56px}
+.hero-title{grid-column:1;align-self:end}
+.hero-copy{grid-column:1;align-self:start}
+.hero-demo{grid-column:2;grid-row:1/span 2}
+h1{font:800 italic clamp(50px,6.4vw,100px)/.92 var(--font);letter-spacing:-.03em;margin:0}
 /* The signature move: the five-stripe band, under the words that matter. */
 .striped{white-space:nowrap;background:linear-gradient(90deg,var(--red) 0 20%,var(--amber) 20% 40%,var(--green) 40% 60%,var(--blue) 60% 80%,var(--violet) 80%) no-repeat 0 96%/100% .13em;padding-bottom:.08em}
 .lead{font-size:19px;line-height:1.5;color:var(--ink-2);max-width:32em}
 .actions{display:flex;flex-wrap:wrap;gap:16px;margin-top:34px}
 .facts{margin-top:20px;font:600 13px/1.4 var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);white-space:pre-wrap}
 .hero-demo{margin:0}
-.hero-copy .actions{flex-direction:column;align-items:flex-start}
-.hero-demo figcaption{margin:6px 0 0 12px;max-width:34em;font-size:14px;color:var(--ink-3)}
+.hero-demo figcaption{margin:0 0 0 12px;max-width:34em;font-size:14px;color:var(--ink-3)}
 .tag{display:inline-block;margin-right:8px;padding:3px 8px;border:2px solid var(--rule);border-radius:5px;font:700 11px/1.2 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
-@media (max-width:960px){
+@media (max-width:1100px){
  .hero{grid-template-columns:minmax(0,1fr);padding-top:44px;gap:28px}
- .hero-copy .actions{flex-direction:row}
+ .hero-title,.hero-copy,.hero-demo{grid-column:1;grid-row:auto}
+ .hero-demo{width:100%;max-width:720px;justify-self:center}
+ h1{font-size:clamp(50px,9.4vw,100px)}
 }
 
 /* ---------- The phone demo ---------- */
-.demo{perspective:1600px;padding:14px 30px 40px 14px}
+/* The stage keeps the page flowing around the phone; its height eases as the phone turns. */
+.demo{position:relative;height:var(--stage,380px);perspective:1600px;transition:height .56s cubic-bezier(.2,.7,.2,1)}
 .phone{
- --rx:3deg;--ry:-7deg;
- aspect-ratio:2.1;padding:2.1% 2.4%;border-radius:8.5%/18%;background:#1b1c1f;
+ --rx:3deg;--ry:-7deg;--turn:0deg;
+ position:absolute;left:calc(50% - 9px);top:calc(50% - 6px);width:var(--long,600px);aspect-ratio:2.1;translate:-50% -50%;
+ padding:2.1% 2.4%;border-radius:8.5%/18%;background:#1b1c1f;
  border:2px solid var(--rule);box-shadow:18px 18px 0 var(--offset);
- transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform .5s cubic-bezier(.2,.7,.2,1);
+ transform:rotateX(var(--rx)) rotateY(var(--ry)) rotate(var(--turn)) scale(var(--scale,1));
+ transition:transform .56s cubic-bezier(.2,.7,.2,1),box-shadow .56s cubic-bezier(.2,.7,.2,1);
 }
-[data-theme=dark] .phone{background:#050506;box-shadow:18px 18px 0 #000,18px 18px 0 2px var(--rule)}
-@media (prefers-reduced-motion:reduce){.phone{transform:none;transition:none}}
-.screen{--b:max(1.5px,.75cqh);height:100%;overflow:hidden;border-radius:5.5%/12%;background:var(--page);container-type:size;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+/* Upright: a quarter turn; the shadow is drawn in the phone's own frame, so it turns the other way. */
+.demo.portrait .phone{--turn:-90deg;box-shadow:-18px 18px 0 var(--offset)}
+[data-theme=dark] .phone{background:#050506}
+@media (prefers-reduced-motion:reduce){.demo,.phone{transition:none}.phone{--rx:0deg!important;--ry:0deg!important}}
+.screen{--b:max(1.5px,.75cqh);position:relative;height:100%;overflow:hidden;border-radius:5.5%/12%;background:var(--page);container-type:size;user-select:none;-webkit-user-select:none}
+/* The app inside. Upright, it is laid out tall and turned back, so it reads the right way up. */
+.ui{position:absolute;inset:0;display:flex;flex-direction:column;transition:opacity .16s linear}
+.ui.fading{opacity:0}
+.ui.portrait{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;translate:-50% -50%;rotate:90deg;container-type:size}
+
 .app-head{flex:none;height:17cqh;display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:2.6cqw;padding:0 3.4cqw}
 .app-head .mark{width:10cqh;height:7cqh}
 .latency{display:inline-flex;align-items:center;gap:1.6cqh;padding:1cqh 2.2cqh;border:var(--b) solid var(--rule);border-radius:1.8cqh;font:600 4.6cqh/1 var(--font);color:var(--ink)}
@@ -139,7 +152,20 @@ h1{font:800 italic clamp(50px,8.6vw,124px)/.92 var(--font);letter-spacing:-.03em
 .tabs button.selected{background:var(--ink);color:var(--page)}
 .head-icon{width:9.5cqh;height:9.5cqh;display:grid;place-items:center;border:var(--b) solid var(--rule);border-radius:2cqh;color:var(--ink)}
 .head-icon svg{width:5.4cqh;height:5.4cqh}
-.screen .band{flex:none;height:2.2cqh}
+.ui .band{flex:none;height:2.2cqh}
+
+/* Upright header: two rows, tabs full width, as on a phone held upright. */
+.app-head.tall{height:auto;display:flex;flex-direction:column;gap:3.4cqw;padding:5cqw 5cqw 4.4cqw}
+.head-row{display:flex;align-items:center;gap:3cqw}
+.tall .mark{width:10cqw;height:7cqw}
+.tall .latency{gap:1.6cqw;padding:1.4cqw 2.6cqw;border-radius:2.2cqw;font-size:4.4cqw}
+.tall .latency i{width:2.6cqw;height:2.6cqw}
+.head-icons{margin-left:auto;display:flex;gap:2.2cqw}
+.tall .head-icon{width:10.5cqw;height:10.5cqw;border-radius:2.4cqw}
+.tall .head-icon svg{width:5.8cqw;height:5.8cqw}
+.tall .tabs{width:100%;border-radius:2.4cqw}
+.tall .tabs button{flex:1;padding:3.2cqw 0;font-size:3.7cqw}
+.ui.portrait .band{height:1.8cqw}
 
 .view{flex:1;min-height:0;position:relative;container-type:size}
 .dk{
@@ -151,6 +177,10 @@ h1{font:800 italic clamp(50px,8.6vw,124px)/.92 var(--font);letter-spacing:-.03em
 .dk.down{background:var(--press);color:var(--press-ink);border-color:var(--press)}
 .dk.primary{background:var(--ink);color:var(--page);border-color:var(--ink)}
 .dk.primary.down{background:var(--ink-2);border-color:var(--ink-2)}
+/* Upright views size everything from their width. */
+.portrait .dk{border-radius:2.4cqw;font-size:3.4cqw}
+.portrait .dk svg{width:6.2cqw;height:6.2cqw}
+.well{position:relative;border:var(--b) solid var(--rule);border-radius:4cqw;background:var(--well);color:var(--ink-3)}
 
 /* Gamepad: the app's layout, scaled to the screen. */
 .gamepad .trigger{position:absolute;top:5cqh;width:15cqw;height:23cqh;display:grid;place-items:center;overflow:hidden;border:var(--b) solid var(--rule);border-radius:1.6cqh 1.6cqh 6cqh 6cqh;background:var(--key);font:700 5.4cqh/1 var(--font);letter-spacing:.06em;color:var(--ink);touch-action:none;cursor:grab}
@@ -184,121 +214,87 @@ h1{font:800 italic clamp(50px,8.6vw,124px)/.92 var(--font);letter-spacing:-.03em
 .face .b.down{background:var(--red);border-color:var(--red);color:#fff}
 .face .a.down{background:var(--green);border-color:var(--green);color:#fff}
 
-/* Media */
-.media{display:grid;grid-template-columns:1fr 1.2fr;gap:3.4cqw;padding:5cqh 4cqw}
-.remote{display:grid;grid-template-rows:1.5fr 1fr 1fr 1fr;gap:3cqh}
-.remote .play svg{width:11cqh;height:10cqh}
-.remote .row{display:flex;gap:2.4cqw}
+/* Media, upright: the remote's keys over the swipe pad; Play/Pause is the biggest key. */
+.media{display:flex;flex-direction:column;gap:3.2cqw;padding:5cqw}
+.remote{flex:1.35;min-height:0;display:flex;flex-direction:column;gap:3cqw}
+.remote .play{flex:2}
+.remote .play svg{width:15cqw;height:14cqw}
+.remote .row{flex:1;display:flex;gap:3cqw}
 .remote .row .dk{flex:1}
 .remote .joined{gap:0}
 .remote .joined .dk{border-radius:0}
 .remote .joined .dk+.dk{border-left:0}
-.remote .joined .dk:first-child{border-radius:1.8cqh 0 0 1.8cqh}
-.remote .joined .dk:last-child{border-radius:0 1.8cqh 1.8cqh 0}
-.well{position:relative;border:var(--b) solid var(--rule);border-radius:3.4cqh;background:var(--well);color:var(--ink-3)}
-.swipe{display:grid;place-items:center;touch-action:none;cursor:grab}
+.remote .joined .dk:first-child{border-radius:2.4cqw 0 0 2.4cqw}
+.remote .joined .dk:last-child{border-radius:0 2.4cqw 2.4cqw 0}
+.swipe{flex:1;min-height:0;display:grid;place-items:center;touch-action:none;cursor:grab}
 .swipe .edge{position:absolute;display:grid}
-.swipe .edge svg{width:5.4cqh;height:5.4cqh}
-.swipe .top{top:3cqh}.swipe .bottom{bottom:3cqh}
-.swipe .left{left:3cqh;rotate:-90deg}.swipe .right{right:3cqh;rotate:90deg}
-.swipe .hint svg{width:13cqh;height:12cqh;opacity:.6}
-.said{font:700 5.6cqh/1 var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.swipe .edge svg{width:5.4cqw;height:5.4cqw}
+.swipe .top{top:3cqw}.swipe .bottom{bottom:3cqw}
+.swipe .left{left:3cqw;rotate:-90deg}.swipe .right{right:3cqw;rotate:90deg}
+.swipe .hint svg{width:15cqw;height:14cqw;opacity:.6}
+.said{font:700 4.6cqw/1 var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
 
-/* Touchpad */
-.touchpad{display:flex;flex-direction:column;gap:3cqh;padding:5cqh 4cqw}
+/* Touchpad, upright: pad, zoom, then the typing row and special keys. */
+.touchpad{display:flex;flex-direction:column;gap:2.6cqw;padding:5cqw}
 .pad{flex:1;display:grid;place-items:center;touch-action:none;cursor:crosshair;overflow:hidden}
-.pad-hint{display:flex;flex-direction:column;align-items:center;gap:1.8cqh;pointer-events:none;text-align:center}
-.pad-hint strong{font:700 4.8cqh/1 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
-.pad-hint span{font:500 5cqh/1.2 var(--font);color:var(--ink-3)}
-.touch-dot{position:absolute;width:13cqh;height:13cqh;translate:-50% -50%;border-radius:50%;border:var(--b) solid var(--blue);background:color-mix(in srgb,var(--blue) 25%,transparent);pointer-events:none}
-.zoom{flex:none;display:flex;height:14cqh}
+.pad-hint{display:flex;flex-direction:column;align-items:center;gap:1.8cqw;pointer-events:none;text-align:center}
+.pad-hint strong{font:700 3.8cqw/1 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.pad-hint span{font:500 4cqw/1.25 var(--font);color:var(--ink-3)}
+.touch-dot{position:absolute;width:13cqw;height:13cqw;translate:-50% -50%;border-radius:50%;border:var(--b) solid var(--blue);background:color-mix(in srgb,var(--blue) 25%,transparent);pointer-events:none}
+.zoom{flex:none;display:flex;height:11cqw}
 .zoom .dk{flex:1;border-radius:0}
-.zoom .dk:first-child{border-radius:1.8cqh 0 0 1.8cqh}
-.zoom .dk:last-child{border-radius:0 1.8cqh 1.8cqh 0;border-left:0}
-
-/* ---------- Ticker ---------- */
-.ticker{overflow:hidden;background:var(--ink);color:var(--page);border-block:2px solid var(--ink)}
-.ticker-track{display:flex;width:max-content;animation:ticker 38s linear infinite}
-.ticker-track>span{display:flex}
-.ticker-track>span>span{display:inline-flex;align-items:center;gap:30px;margin-right:30px;padding:17px 0;font:700 15px/1 var(--font);letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
-@keyframes ticker{to{transform:translateX(-50%)}}
-@media (prefers-reduced-motion:reduce){.ticker-track{animation:none}}
+.zoom .dk:first-child{border-radius:2.4cqw 0 0 2.4cqw}
+.zoom .dk:last-child{border-radius:0 2.4cqw 2.4cqw 0;border-left:0}
+.compose{flex:none;display:flex;gap:2.4cqw;height:12cqw}
+.compose .dk{width:12cqw}
+.field{flex:1;display:flex;align-items:center;gap:1cqw;padding:0 3.4cqw;border:var(--b) solid var(--rule);border-radius:2.4cqw;background:var(--key);font:500 4.4cqw/1 var(--font);color:var(--ink-3)}
+.field i{width:.6cqw;height:5.6cqw;background:var(--blue);animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+.keys{flex:none;display:flex;gap:2cqw;height:10.5cqw}
+.keys .dk{flex:1;font-size:3.1cqw}
+.keys .wide{flex:2.3}
+.arrow-left svg{rotate:180deg}.arrow-up svg{rotate:-90deg}.arrow-down svg{rotate:90deg}
 
 /* ---------- Sections ---------- */
-.section{max-width:var(--wide);margin:0 auto;padding:104px var(--gutter) 0}
-.section h2{font:800 italic clamp(36px,4.6vw,60px)/1 var(--font);letter-spacing:-.02em;margin:0 0 44px;max-width:15em}
+.section{max-width:var(--wide);margin:0 auto;padding:96px var(--gutter) 0}
+.section h2{font:800 italic clamp(34px,4.2vw,54px)/1 var(--font);letter-spacing:-.02em;margin:0 0 36px}
 .number{display:grid;place-items:center;width:42px;height:42px;flex:none;font:800 21px/1 var(--font);color:#1b1c1f}
 
-/* Spec sheet: a manual's spec table. */
-.spec-grid{margin:0;display:grid;grid-template-columns:repeat(4,1fr);border:2px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--key)}
-.spec{padding:30px 28px 32px}
-.spec+.spec{border-left:2px solid var(--rule)}
-.spec dt{display:flex;align-items:baseline;gap:8px}
-.figure{font:800 italic clamp(56px,6vw,80px)/.9 var(--font);letter-spacing:-.03em}
-.unit{font:700 18px/1 var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
-.spec dd{margin:22px 0 0;font-size:15.5px;line-height:1.45;color:var(--ink-2)}
-.spec dd strong{display:block;margin-bottom:6px;font:700 13px/1.2 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
-@media (max-width:900px){
- .spec-grid{grid-template-columns:repeat(2,1fr)}
- .spec:nth-child(3){border-left:0}
- .spec:nth-child(n+3){border-top:2px solid var(--rule)}
-}
-@media (max-width:520px){
- .spec-grid{grid-template-columns:1fr}
- .spec+.spec{border-left:0;border-top:2px solid var(--rule)}
-}
-
-/* Modes: numbered chapters. */
-.chapters{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
-.chapter{padding:30px 28px 26px;border:2px solid var(--rule);border-radius:14px;background:var(--key);box-shadow:7px 7px 0 var(--offset)}
-.chapter h3{margin:24px 0 10px;font:800 italic 30px/1.05 var(--font);letter-spacing:-.01em}
-.chapter p{color:var(--ink-2)}
-.chapter ul{list-style:none;margin:22px 0 0;padding:0;border-top:2px solid var(--rule-soft)}
-.chapter li{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--rule-soft);font-size:15.5px;font-weight:600}
-.chapter li svg{color:var(--ok);width:18px;height:18px}
-@media (max-width:960px){.chapters{grid-template-columns:1fr;max-width:620px}}
+/* Modes: three plain cards, each tagged with its spectrum colour. */
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.mode-card{padding:26px 26px 28px;border:2px solid var(--rule);border-radius:14px;background:var(--key)}
+.mode-card .swatch{width:14px;height:14px}
+.mode-card h3{margin:18px 0 8px;font:800 italic 26px/1.1 var(--font)}
+.mode-card p{color:var(--ink-2)}
+@media (max-width:900px){.modes{grid-template-columns:1fr;max-width:620px}}
 
 /* Why: a ruled grid; each icon inverts under the pointer, like a key. */
-.reasons{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--rule);border:2px solid var(--rule);border-radius:14px;overflow:hidden}
-.reason{padding:32px 30px 34px;background:var(--page)}
+.reasons{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:var(--rule);border:2px solid var(--rule);border-radius:14px;overflow:hidden}
+.reason{padding:28px 26px 30px;background:var(--page)}
 .reason-icon{display:grid;place-items:center;width:52px;height:52px;border:2px solid var(--rule);border-radius:8px;background:var(--key);color:var(--ink)}
 .reason-icon svg{width:26px;height:26px}
 .reason:hover .reason-icon{background:var(--press);color:var(--press-ink);border-color:var(--press)}
 .reason h3{margin:22px 0 8px;font:700 21px/1.2 var(--font)}
 .reason p{font-size:15.5px;color:var(--ink-2)}
-@media (max-width:960px){.reasons{grid-template-columns:repeat(2,1fr)}}
+.reason sup{font-size:.7em;margin-left:2px;color:var(--ink-2)}
+.footnote{margin-top:14px;font-size:13.5px;color:var(--ink-3)}
+@media (max-width:1000px){.reasons{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:600px){.reasons{grid-template-columns:1fr}}
-
-.compare{width:100%;margin-top:56px;border-collapse:separate;border-spacing:0;border:2px solid var(--rule);border-radius:14px;overflow:hidden;font-size:16px}
-.compare th,.compare td{padding:16px 22px;text-align:left;vertical-align:middle;border-top:2px solid var(--rule-soft)}
-.compare thead th{border-top:0;background:var(--key);font:700 13px/1.2 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
-.compare thead th:last-child{color:var(--ink)}
-.compare thead .mark{width:26px;height:18px;vertical-align:-3px;margin-right:10px}
-.compare tbody th{font-weight:700;width:26%}
-.compare td{color:var(--ink-3)}
-.compare td:last-child{color:var(--ink);font-weight:700;background:color-mix(in srgb,var(--key) 70%,transparent)}
-.compare td svg{width:18px;height:18px;vertical-align:-3px;margin-right:10px}
-.compare td:not(:last-child) svg{color:var(--bad)}
-.compare td:last-child svg{color:var(--ok)}
-@media (max-width:700px){
- .compare{font-size:14px}
- .compare th,.compare td{padding:12px 12px}
- .compare td svg{display:none}
-}
 
 /* Setup: steps on spectrum squares, like the PC window. */
 .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
 .step{display:flex;flex-direction:column;gap:20px;padding-top:24px;border-top:2px solid var(--rule)}
 .step h3{margin:0 0 8px;font:700 22px/1.2 var(--font)}
 .step p{color:var(--ink-2)}
-.aside{margin-top:40px;color:var(--ink-2)}
 code{font:500 .92em var(--mono);padding:3px 9px;border:2px solid var(--rule);border-radius:6px;background:var(--key);color:var(--ink);white-space:nowrap}
 @media (max-width:860px){.steps{grid-template-columns:1fr}}
 
 /* Download */
-.download-card{position:relative;overflow:hidden;display:grid;grid-template-columns:1.35fr 1fr;gap:48px;align-items:center;padding:clamp(34px,5vw,60px);padding-top:clamp(42px,5.4vw,68px);border:2px solid var(--rule);border-radius:18px;background:var(--key);box-shadow:12px 12px 0 var(--offset)}
+.download-card{position:relative;overflow:hidden;display:grid;grid-template-columns:1.35fr 1fr;gap:48px;align-items:center;padding:clamp(34px,5vw,60px);padding-top:clamp(42px,5.4vw,68px);border:2px solid var(--rule);border-radius:18px;background:var(--key);}
 .download-card::before{content:"";position:absolute;inset:0 0 auto;height:10px;background:linear-gradient(90deg,var(--red) 0 20%,var(--amber) 20% 40%,var(--green) 40% 60%,var(--blue) 60% 80%,var(--violet) 80%)}
-.download-card h2{margin-bottom:18px}
+.download-card h2{margin-bottom:12px}
+.requires{color:var(--ink-2)}
+.download-card .actions{margin-top:26px}
 .links{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:28px}
 .links a{display:inline-flex;align-items:center;gap:6px;font:700 13px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;text-decoration:none;color:var(--ink-2)}
 .links a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
@@ -309,7 +305,7 @@ code{font:500 .92em var(--mono);padding:3px 9px;border:2px solid var(--rule);bor
 @media (max-width:900px){.download-card{grid-template-columns:1fr}}
 
 /* ---------- Footer ---------- */
-.site-foot{margin-top:120px;border-top:2px solid var(--rule)}
+.site-foot{margin-top:104px;border-top:2px solid var(--rule)}
 .foot-inner{max-width:var(--wide);margin:0 auto;padding:48px var(--gutter) 56px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:40px}
 .foot-brand p{margin-top:14px;color:var(--ink-2)}
 .foot-brand .brand{font-size:30px}
@@ -322,25 +318,16 @@ code{font:500 .92em var(--mono);padding:3px 9px;border:2px solid var(--rule);bor
 .foot-links a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 .site-foot .band{height:10px}
 
-/* Inside the mock's media remote the icons need to read at a glance. */
-.media .dk svg{width:9cqh;height:9cqh}
-.media .remote .play svg{width:13cqh;height:12cqh}
-.swipe .edge svg{width:7cqh;height:7cqh}
-.swipe .hint svg{width:16cqh;height:15cqh}
-.zoom .dk svg{width:8cqh;height:8cqh}
-
 @media (max-width:460px){
  .key.big{height:56px;padding:0 18px;font-size:14px}
- .key small{display:none}
  .actions .key{width:100%}
  .hero-copy .actions{flex-direction:column;align-items:stretch}
- .demo{padding:6px 16px 26px 4px}
- .phone{box-shadow:10px 10px 0 var(--offset)}
  .section{padding-top:80px}
 }
-.pad-hint{gap:2.6cqh}
-.pad-hint strong{font-size:7cqh}
-.pad-hint span{font-size:7.4cqh}
-.touch-dot{width:17cqh;height:17cqh}
-.zoom{height:17cqh}
-.zoom .dk svg{width:10cqh;height:10cqh}
+/* On phones the demo runs nearly edge to edge, so it isn't a postage stamp. */
+@media (max-width:640px){
+ .hero-demo{margin-inline:calc(10px - var(--gutter))}
+ .hero-demo figcaption{margin-left:calc(var(--gutter) - 10px)}
+ .phone{box-shadow:10px 10px 0 var(--offset)}
+ .demo.portrait .phone{box-shadow:-10px 10px 0 var(--offset)}
+}

@@ -28,13 +28,12 @@ export const Moon = () => <Svg><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 
 export const Bolt = () => <Svg><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z" /></Svg>;
 export const Vibrate = () => <Svg><rect x="8" y="3.5" width="8" height="17" rx="1.8" /><path d="M4.5 8v8M1.5 10v4M19.5 8v8M22.5 10v4" /></Svg>;
 export const Code = () => <Svg><path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15" /></Svg>;
-export const Hotspot = () => <Svg><circle cx="12" cy="13" r="1.6" className="fill" /><path d="M8.6 16.4a4.8 4.8 0 0 1 0-6.8M15.4 9.6a4.8 4.8 0 0 1 0 6.8M5.8 19.2a8.8 8.8 0 0 1 0-12.4M18.2 6.8a8.8 8.8 0 0 1 0 12.4" /></Svg>;
 export const Lock = () => <Svg><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2" /></Svg>;
-export const Refresh = () => <Svg><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" /><path d="M19.5 4.5v4h-4" /></Svg>;
-export const Phone = () => <Svg><rect x="6.5" y="2.5" width="11" height="19" rx="2.2" /><path d="M10.5 18.5h3" /></Svg>;
 export const Mail = () => <Svg><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="M3.5 7l8.5 6.5L20.5 7" /></Svg>;
-export const Check = () => <Svg><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>;
 export const Cross = () => <Svg><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></Svg>;
+export const Backspace = () => <Svg><path d="M9 5h10.5A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5H9l-6-7z" /><path d="M11.5 9.5l5 5M16.5 9.5l-5 5" /></Svg>;
+export const Fullscreen = () => <Svg><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></Svg>;
+export const Sliders = () => <Svg><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></Svg>;
 export const Play = () => <Svg viewBox="0 0 26 24"><path className="fill" d="M3 5v14l9.5-7z" /><path d="M17 5.5v13M22 5.5v13" /></Svg>;
 export const Back = () => <Svg><path d="M8.5 4.5 4 8.5l4.5 4" /><path d="M4.5 8.5H14a5.5 5.5 0 0 1 0 11h-3.5" /></Svg>;
 export const Forward = () => <Svg><path d="M15.5 4.5 20 8.5l-4.5 4" /><path d="M19.5 8.5H10a5.5 5.5 0 0 0 0 11h3.5" /></Svg>;
