@@ -227,7 +227,8 @@ def main() -> None:
                                         fallback_host=host, fixed_host=args.host or (host if args.https else None),
                                         preview=args.backend == 'mock', link=link, icon_path=STATIC / 'couchpad.ico',
                                         updater=updater, auto_update=settings.auto_update,
-                                        just_updated=announce_update, on_updated_dismissed=update_announced)
+                                        just_updated=announce_update, on_updated_dismissed=update_announced,
+                                        actions=actions)
 
         def update_announced() -> None:
             nonlocal announce_update
@@ -257,13 +258,16 @@ def main() -> None:
                 return
             root.after(200, check_server)
 
+        # One list for the tray menu and the window's Settings dialog: (heading, [(label, command[, enabled])]).
+        actions = [('Phone', [('Disconnect phone', link.disconnect, lambda: link.status() is not None)]),
+                   ('Updates', [('Check for updates', check_for_updates),
+                                (f"What's new in {__version__}", lambda: webbrowser.open(release_notes_url(__version__)))]),
+                   ('Troubleshooting', [('Open controller monitor', lambda: webbrowser.open(url.replace('/?', '/debug?'))),
+                                        ('Open log folder', lambda: os.startfile(folder))]),
+                   (None, [('Exit CouchPad', stop)])]
         from .win_tray import WindowsTray
-        tray = WindowsTray(root, [('Open CouchPad', show_pairing),
-                                  ('Disconnect phone', link.disconnect),
-                                  ('Check for updates', check_for_updates),
-                                  (f"What's new in {__version__}", lambda: webbrowser.open(release_notes_url(__version__))),
-                                  ('Open controller monitor', lambda: webbrowser.open(url.replace('/?', '/debug?'))),
-                                  ('Open log folder', lambda: os.startfile(folder)), ('Exit CouchPad', stop)])
+        tray = WindowsTray(root, [('Open CouchPad', show_pairing)]
+                           + [(label, command) for _, items in actions for label, command, *_ in items])
         root.protocol('WM_DELETE_WINDOW', stop)
         root.after(200, check_server)
         tip = None

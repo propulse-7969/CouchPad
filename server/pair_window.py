@@ -141,6 +141,8 @@ class PillButton(tk.Canvas):
             face, edge, ink = (KEY_HOVER if self.hover else KEY), RULE, INK
         self.itemconfigure(self.face, fill=face, outline=edge)
         self.itemconfigure(self.label, fill=ink)
+        self.itemconfigure('glyph-line', fill=ink)
+        self.itemconfigure('glyph-ring', outline=ink)
         self.itemconfigure(self.focus_ring, outline=SPECTRUM[3] if self.focused else '')
         self.configure(cursor='hand2' if self.enabled else 'arrow')
 
@@ -166,6 +168,18 @@ class PillButton(tk.Canvas):
         self.by_mouse = False
         self._paint()
 
+    def add_sliders_icon(self, size: float) -> None:
+        """The phone's settings icon (two sliders), drawn from its 24-unit SVG, in place of a label."""
+        u = size / 24
+        ox, oy = (int(self['width']) - size) / 2, (int(self['height']) - size) / 2
+        at = lambda x, y: (ox + x * u, oy + y * u)
+        stroke = max(2, round(2 * u))
+        for x1, y1, x2, y2 in ((4, 7, 13, 7), (17, 7, 20, 7), (4, 17, 7, 17), (11, 17, 20, 17)):
+            self.create_line(*at(x1, y1), *at(x2, y2), width=stroke, capstyle='round', tags='glyph-line')
+        for cx, cy in ((15, 7), (9, 17)):
+            self.create_oval(*at(cx - 2.2, cy - 2.2), *at(cx + 2.2, cy + 2.2), width=stroke, tags='glyph-ring')
+        self._paint()
+
     def set_text(self, text: str) -> None:
         self.itemconfigure(self.label, text=text)
 
@@ -179,10 +193,12 @@ class PairingWindow:
 
     def __init__(self, root, *, code: str, port: int, scheme: str, fallback_host: str, fixed_host: str | None,
                  preview: bool, link, icon_path: Path, updater=None, auto_update: bool = True,
-                 just_updated: bool = False, on_updated_dismissed=None) -> None:
+                 just_updated: bool = False, on_updated_dismissed=None, actions=()) -> None:
         self.options = dict(code=code, port=port, scheme=scheme, fallback_host=fallback_host, fixed_host=fixed_host,
                             preview=preview, link=link, icon_path=icon_path, updater=updater, auto_update=auto_update)
         self.root, self.link, self.code = root, link, code
+        self.actions = actions  # the tray menu's commands, in groups, for the Settings dialog
+        self.dialog = None
         self.updater, self.auto_update, self.just_updated = updater, auto_update, just_updated
         self.on_updated_dismissed = on_updated_dismissed
         # Results of update checks from before this window opened aren't shown again.
@@ -212,6 +228,7 @@ class PairingWindow:
         families = set(tkfont.families(root))
         pick = lambda *names: next((name for name in names if name in families), names[-1])
         sans, mono = pick('Bahnschrift', 'Segoe UI'), pick('Cascadia Mono', 'Consolas')
+        self.sans = sans
         small, body, step_title = (sans, -px(13)), (sans, -px(13), 'bold'), (sans, -px(15), 'bold')
         rule = max(2, px(2))
 
@@ -227,8 +244,14 @@ class PairingWindow:
         other = 'light' if THEME == 'dark' else 'dark'
         self.theme_button = PillButton(c, f'{other.title()} theme', self._toggle_theme, px(118), px(34), scale, BG, body)
         c.create_window(x1, y + px(17), window=self.theme_button, anchor='e')
+        badge_right = x1 - px(140)
+        if self.actions:
+            self.settings_menu_button = PillButton(c, '', self._open_dialog, px(46), px(34), scale, BG, body)
+            self.settings_menu_button.add_sliders_icon(px(22))
+            c.create_window(x1 - px(128), y + px(17), window=self.settings_menu_button, anchor='e')
+            badge_right -= px(56)
         if options['preview']:
-            badge = c.create_text(x1 - px(140), y + px(17), anchor='e', font=(sans, -px(12), 'bold'),
+            badge = c.create_text(badge_right, y + px(17), anchor='e', font=(sans, -px(12), 'bold'),
                                   text='PREVIEW · NO REAL INPUT', fill=INK)
             left, top, right, bottom = c.bbox(badge)
             c.tag_lower(c.create_rectangle(left - px(10), top - px(4), right + px(10), bottom + px(4), fill=SPECTRUM[1],
@@ -508,6 +531,79 @@ class PairingWindow:
     def _check_again(self) -> None:
         self.updater.check_now()
         self._show_banner(self._banner_spec())
+
+    # ---------- Settings dialog ----------
+
+    def _open_dialog(self) -> None:
+        """The tray menu's commands as a modal sheet, like the phone's Settings: grouped keys and Done."""
+        if self.dialog is not None and self.dialog.winfo_exists():
+            self.dialog.lift()
+            return
+        px, scale, rule, sans = self.px, self.scale, self.rule, self.sans
+        body = self.fonts['body']
+        dialog = self.dialog = tk.Toplevel(self.window, bg=BG)
+        dialog.withdraw()
+        dialog.title('CouchPad settings')
+        dialog.resizable(False, False)
+        dialog.transient(self.window)
+        width = px(380)
+        x0, x1 = px(24), width - px(24)
+        c = tk.Canvas(dialog, width=width, height=10, bg=BG, highlightthickness=0, bd=0)
+        y = px(20)
+        c.create_text(x0, y + px(17), text='Settings', anchor='w', fill=INK, font=(sans, -px(24), 'bold italic'))
+        done = PillButton(c, 'Done', self._close_dialog, px(96), px(34), scale, BG, body, primary=True)
+        c.create_window(x1, y + px(17), window=done, anchor='e')
+        y += px(34) + px(12)
+        c.create_line(x0, y, x1, y, fill=RULE, width=rule)
+        y += px(20)
+        toggles = []  # (button, enabled) for keys that only work sometimes, e.g. Disconnect without a phone
+        for i, (heading, items) in enumerate(self.actions):
+            if heading:  # a small capitals label with a spectrum swatch, like the phone's setting groups
+                s = px(5)
+                c.create_rectangle(x0, y + px(8) - s, x0 + 2 * s, y + px(8) + s, fill=SPECTRUM[i % len(SPECTRUM)], width=0)
+                c.create_text(x0 + px(18), y + px(8), text=heading.upper(), anchor='w', fill=INK2,
+                              font=(sans, -px(12), 'bold'))
+                y += px(24)
+            else:
+                y += px(6)
+            for label, command, *enabled in items:
+                button = PillButton(c, label, lambda command=command: self._run_action(command),
+                                    x1 - x0, px(40), scale, BG, body)
+                c.create_window(x0, y, window=button, anchor='nw')
+                if enabled: toggles.append((button, enabled[0]))
+                y += px(40) + px(8)
+            y += px(12)
+        c.configure(height=y)
+        c.pack()
+
+        def refresh() -> None:
+            if not dialog.winfo_exists(): return
+            for button, enabled in toggles:
+                if bool(enabled()) != button.enabled: button.set_enabled(bool(enabled()))
+            dialog.after(500, refresh)
+
+        refresh()
+        themed_title_bar(dialog)
+        dialog.update_idletasks()
+        self.window.update_idletasks()
+        left = self.window.winfo_rootx() + (self.window.winfo_width() - width) // 2
+        top = self.window.winfo_rooty() + max(0, (self.window.winfo_height() - y) // 3)
+        dialog.geometry(f'+{max(0, left)}+{max(0, top)}')
+        dialog.protocol('WM_DELETE_WINDOW', self._close_dialog)
+        dialog.bind('<Escape>', lambda _: self._close_dialog())
+        dialog.deiconify()
+        dialog.grab_set()  # modal: the window behind waits until Done
+        dialog.focus_force()
+
+    def _close_dialog(self) -> None:
+        if self.dialog is not None and self.dialog.winfo_exists():
+            self.dialog.grab_release()
+            self.dialog.destroy()
+        self.dialog = None
+
+    def _run_action(self, command) -> None:
+        self._close_dialog()  # first: Exit closes the window, and update checks report in its banner
+        command()
 
     def _open_settings(self) -> None:
         try: os.startfile(SETTINGS_URI)
