@@ -1,5 +1,5 @@
 import {Connection} from './connection.js';
-import {settings,initSettings} from './settings.js';
+import {settings,initSettings,isDark,setTheme} from './settings.js';
 import {buttons} from './input/button.js';
 import {joystick} from './input/joystick.js';
 import {trigger} from './input/trigger.js';
@@ -26,7 +26,7 @@ const resets=[],repeats=new Set();
 function snapshot(){return{t:'state',...state,buttons:[...state.buttons]}}
 const status=document.querySelector('#status'),overlay=document.querySelector('#reconnecting');
 const latency=document.querySelector('#latency'),mediaError=document.querySelector('#media-feedback');let errorTimer;
-const connection=new Connection({token,snapshot,onStatus(ok,detail){connected=ok;status.textContent=status.title=ok?(detail==='mock'?'Preview mode':'Connected'):'Offline';status.classList.toggle('online',ok);if(!ok)latency.textContent='';overlay.hidden=ok||!started;document.querySelector('#reconnect-message').textContent=detail;if(ok)pattern([30,50,30]);else if(started)pattern([80])},onMessage(m){if(m.t==='pong')latency.textContent=Math.round(performance.now()-m.ts)+' ms';if(m.t==='rumble')rumble(m.l,m.s);if(m.t==='error'){if(!document.querySelector('#media').hidden){mediaError.textContent=m.msg;clearTimeout(errorTimer);errorTimer=setTimeout(()=>mediaError.textContent='',4000)}document.querySelector('#reconnect-message').textContent=m.msg;if(debug)console.debug(m.msg)}},onDisconnect(){release(false);rumble()},
+const connection=new Connection({token,snapshot,onStatus(ok,detail){connected=ok;status.textContent=status.title=ok?(detail==='mock'?'Preview mode':'Connected'):'Offline';status.classList.toggle('online',ok);document.body.classList.toggle('online',ok);if(!ok)latency.textContent='';overlay.hidden=ok||!started;document.querySelector('#reconnect-message').textContent=detail;if(ok)pattern([30,50,30]);else if(started)pattern([80])},onMessage(m){if(m.t==='pong')latency.textContent=Math.round(performance.now()-m.ts)+' ms';if(m.t==='rumble')rumble(m.l,m.s);if(m.t==='error'){if(!document.querySelector('#media').hidden){mediaError.textContent=m.msg;clearTimeout(errorTimer);errorTimer=setTimeout(()=>mediaError.textContent='',4000)}document.querySelector('#reconnect-message').textContent=m.msg;if(debug)console.debug(m.msg)}},onDisconnect(){release(false);rumble()},
  // Wrong or changed code (the laptop app restarted), or locked out: back to the code screen.
  onUnauthorized(code){release(false);started=false;document.body.dataset.started='false';overlay.hidden=true;if(code===4401){setToken('');codeInput.value=''}pairWarning.textContent=code===4401?'Code changed. Enter the new one.':'Too many wrong codes. Wait a minute.';document.querySelector('#splash').hidden=false}});
 function send(m){if(started&&!document.hidden)connection.send(m)}
@@ -65,7 +65,8 @@ document.querySelector('#retry').onclick=()=>{if(connection.ws?.readyState===1)r
 document.addEventListener('visibilitychange',()=>{if(document.hidden){release();wake?.release().catch(()=>{})}else if(started){release();keepAwake();if(connected)connection.send(snapshot())}});
 window.matchMedia('(orientation: portrait)').addEventListener('change',()=>{if(started&&document.body.dataset.mode==='gamepad')release()});
 window.addEventListener('pagehide',()=>release());window.addEventListener('blur',()=>release());
-initSettings(()=>release());initLayout(()=>release());
+initSettings(()=>release());
+document.querySelector('#theme-toggle').onclick=()=>setTheme(isDark()?'light':'dark');initLayout(()=>release());
 
 // Fullscreen toggle. iPhone Safari has no Fullscreen API (Add to Home Screen instead), so the button hides there.
 const fsButton=document.querySelector('#fullscreen-toggle'),fsIcon=fsButton.querySelector('use'),root=document.documentElement;

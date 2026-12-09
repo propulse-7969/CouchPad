@@ -1,6 +1,7 @@
-"""Render the web app's couch mark (index.html #i-couch) to static/couchpad.ico.
+"""Render CouchPad's mark (index.html #i-couch) to static/couchpad.ico.
 
-Pure standard library, so no imaging dependency is needed. Run: python tools/make_icon.py
+The mark is a couch silhouette cut from five spectrum stripes, on an ink tile. Pure standard library,
+so no imaging dependency is needed. Run: python tools/make_icon.py
 """
 import math
 import struct
@@ -9,47 +10,63 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / 'static' / 'couchpad.ico'
 SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
-BG = (0x1a, 0x16, 0x13)       # --bg
-ACCENT = (0xef, 0x80, 0x48)   # --accent
+
+INK = (0x1b, 0x1c, 0x1f)      # --ink (light theme) / icon tile
+PAPER = (0xee, 0xee, 0xea)    # --page (light theme)
+SPECTRUM = ((0xe4, 0x57, 0x2e), (0xf3, 0xa7, 0x12), (0x29, 0xa3, 0x6a), (0x2e, 0x6f, 0xd8), (0x8a, 0x4f, 0xd1))
+
+# The couch in index.html's 32 x 22 viewBox: (x0, y0, x1, y1, corner radius). Keep the two in step.
+BODY = ((8.5, 2, 23.5, 13, 3), (1, 8.8, 7, 19, 2.4), (25, 8.8, 31, 19, 2.4), (6, 12.2, 26, 19, 1))
+LEGS = ((3, 19, 5, 21.5, .6), (27, 19, 29, 21.5, .6))
+TOP, BOTTOM = 2, 19             # the stripes span the body's height
+BAND = (BOTTOM - TOP) / len(SPECTRUM)
+GAP = .7                        # unit gap between stripes; dropped at small sizes, where it would blur
 
 
-def arc(cx, cy, r, t0, t1, steps=12):
-    return [(cx + r * math.cos(math.radians(t0 + (t1 - t0) * i / steps)),
-             cy + r * math.sin(math.radians(t0 + (t1 - t0) * i / steps))) for i in range(steps + 1)]
+def rounded_box(px, py, box):
+    """Signed distance from a point to a rounded rectangle (negative inside)."""
+    x0, y0, x1, y1, r = box
+    qx = abs(px - (x0 + x1) / 2) - ((x1 - x0) / 2 - r)
+    qy = abs(py - (y0 + y1) / 2) - ((y1 - y0) / 2 - r)
+    return math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r
 
 
-# The SVG symbol's paths in its 32x22 viewBox, flattened to polylines.
-BACK = [(7, 9.5), *arc(10.5, 6.5, 3.5, 180, 270), *arc(21.5, 6.5, 3.5, 270, 360), (25, 9.5)]
-SEAT = [*arc(4, 12, 2.5, 270, 360), (6.5, 13.5), (25.5, 13.5), *arc(28, 12, 2.5, 180, 360),
-        (30.5, 17.5), (1.5, 17.5), *arc(4, 12, 2.5, 180, 270)]
-LEGS = [[(4.5, 17.5), (4.5, 20)], [(27.5, 17.5), (27.5, 20)]]
-SEGMENTS = [(a, b) for line in (BACK, SEAT, *LEGS) for a, b in zip(line, line[1:])]
+def coverage(distance_units, scale):
+    return max(0.0, min(1.0, .5 - distance_units * scale))
 
 
-def segment_distance(px, py, a, b):
-    (ax, ay), (bx, by) = a, b
-    dx, dy = bx - ax, by - ay
-    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy or 1)))
-    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+def mark(vx, vy, scale, gaps=True):
+    """Colour and coverage of the mark at a point in viewBox units; scale is pixels per unit."""
+    body = coverage(min(rounded_box(vx, vy, box) for box in BODY), scale)
+    if body:
+        band = min(len(SPECTRUM) - 1, max(0, int((vy - TOP) // BAND)))
+        if gaps and band < len(SPECTRUM) - 1:
+            # Fade out across the gap at the bottom of each stripe but the last.
+            into_gap = vy - (TOP + (band + 1) * BAND - GAP)
+            body *= max(0.0, min(1.0, .5 - into_gap * scale))
+        return SPECTRUM[band], body
+    legs = coverage(min(rounded_box(vx, vy, box) for box in LEGS), scale)
+    return SPECTRUM[-1], legs
+
+
+def blend(under, over, amount):
+    return tuple(round(a * (1 - amount) + b * amount) for a, b in zip(under, over))
 
 
 def render(size):
-    scale = size * .76 / 32                       # couch width as a share of the tile
+    """RGBA PNG: the mark on a rounded ink tile."""
+    scale = size * .74 / 32                      # couch width as a share of the tile
     ox, oy = (size - 32 * scale) / 2, size / 2 - 11.5 * scale
-    half = (2.2 if size >= 32 else 2.8) * scale / 2  # thicker strokes keep 16-24 px legible
     radius, rows = size * .22, []
     for y in range(size):
         row = bytearray([0])
         for x in range(size):
             px, py = x + .5, y + .5
-            # Rounded-square background, antialiased by signed distance.
             qx = max(abs(px - size / 2) - (size / 2 - radius), 0)
             qy = max(abs(py - size / 2) - (size / 2 - radius), 0)
-            bg = max(0.0, min(1.0, radius - math.hypot(qx, qy) + .5))
-            vx, vy = (px - ox) / scale, (py - oy) / scale
-            dist = min(segment_distance(vx, vy, a, b) for a, b in SEGMENTS) * scale
-            mark = max(0.0, min(1.0, half - dist + .5)) * bg
-            row += bytes(round(c0 * (1 - mark) + c1 * mark) for c0, c1 in zip(BG, ACCENT)) + bytes([round(bg * 255)])
+            tile = max(0.0, min(1.0, radius - math.hypot(qx, qy) + .5))
+            colour, amount = mark((px - ox) / scale, (py - oy) / scale, scale, gaps=size >= 32)
+            row += bytes(blend(INK, colour, amount * tile)) + bytes([round(tile * 255)])
         rows.append(bytes(row))
     return png(size, b''.join(rows))
 

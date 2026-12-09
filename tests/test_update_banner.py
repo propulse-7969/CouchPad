@@ -77,3 +77,11 @@ def test_failed_check_offers_try_again_and_trims_the_reason():
 
 def test_results_from_before_the_window_opened_are_not_repeated():
     assert spec(window(FakeUpdater(result=(4, 'up_to_date', '1.0.2')), result_seen=4)) is None
+
+
+def test_long_text_is_cut_to_the_room_beside_the_buttons():
+    font = SimpleNamespace(measure=lambda text: 7 * len(text))  # 7 px a character
+    assert pw.fit(font, 'Connected · Pixel 8', 200) == 'Connected · Pixel 8'
+    cut = pw.fit(font, 'Connected · SAMSUNG SM-S928B Galaxy S24 Ultra', 140)
+    assert cut.endswith('…') and font.measure(cut) <= 140
+    assert pw.fit(font, 'Connected · Pixel', 13 * 7) == 'Connected…'  # no dangling separator

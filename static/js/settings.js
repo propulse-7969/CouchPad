@@ -1,10 +1,11 @@
-const defaults={haptics:'light',volume:.12,leftMode:'floating',rightMode:'fixed',deadzone:.08,curve:'linear',triggerMode:'analog',triggerStart:.15,stickClick:'button',mirror:false,size:'M',opacity:1,sensitivity:3,debug:false,liveKeyboard:true,
+const defaults={theme:'auto',haptics:'light',volume:.12,leftMode:'floating',rightMode:'fixed',deadzone:.08,curve:'linear',triggerMode:'analog',triggerStart:.15,stickClick:'button',mirror:false,size:'M',opacity:1,sensitivity:3,debug:false,liveKeyboard:true,
  tapClick:true,tapDrag:true,scrollSpeed:1,naturalScroll:true,threeSwipe:'apps',fourSwipe:'desktops',threeTap:'search'};
 let saved={};try{saved=JSON.parse(localStorage.getItem('couchpad-settings')||'{}')}catch{}
 export const settings={...defaults,...saved};
 const percent=v=>Math.round(v*100)+'%';
 // [title, options, formatter]: string list = segmented choice, [min,max,step] = slider, false = switch.
 const groups=[
+ ['Display',{theme:['Theme',['auto','light','dark']]}],
  ['Feel',{haptics:['Vibration',['off','light','strong']],volume:['Click sound',[0,1,.01],v=>v?percent(v):'Off']}],
  ['Sticks',{leftMode:['Left stick',['fixed','floating']],rightMode:['Right stick',['fixed','floating']],deadzone:['Deadzone',[0,.4,.01],percent],curve:['Response',['linear','exponential']],stickClick:['L3 / R3',['button','double-tap']]}],
  ['Triggers',{triggerMode:['Triggers',['analog','digital']],triggerStart:['First touch',[0,1,.05],percent]}],
@@ -34,7 +35,19 @@ function control(key,title,options,format){
  }
  return row;
 }
-export function applySettings(){document.body.classList.toggle('mirror',settings.mirror);document.documentElement.style.setProperty('--scale',({S:.85,M:1,L:1.15})[settings.size]);document.documentElement.style.setProperty('--opacity',settings.opacity)}
+const darkQuery=matchMedia('(prefers-color-scheme: dark)');
+export const isDark=()=>settings.theme==='dark'||(settings.theme==='auto'&&darkQuery.matches);
+function applyTheme(){
+ document.documentElement.dataset.theme=settings.theme;
+ const dark=isDark();
+ document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#16171a':'#eeeeea');
+ const toggle=document.querySelector('#theme-toggle');
+ if(toggle){toggle.querySelector('use').setAttribute('href',dark?'#i-sun':'#i-moon');toggle.setAttribute('aria-label',dark?'Switch to light theme':'Switch to dark theme')}
+}
+darkQuery.addEventListener('change',applyTheme);
+// The header button flips between light and dark; Settings also offers Auto (follow the phone).
+export function setTheme(value){save('theme',value);for(const input of document.querySelectorAll('input[name=theme]'))input.checked=input.value===value}
+export function applySettings(){applyTheme();document.body.classList.toggle('mirror',settings.mirror);document.documentElement.style.setProperty('--scale',({S:.85,M:1,L:1.15})[settings.size]);document.documentElement.style.setProperty('--opacity',settings.opacity)}
 export function initSettings(onOpen){
  const panel=document.querySelector('#settings'),fields=document.querySelector('#settings-fields');
  for(const [heading,entries] of groups){const group=document.createElement('section'),title=document.createElement('h3');group.className='setting-group';title.textContent=heading;group.append(title);for(const [key,[label,options,format]] of Object.entries(entries))group.append(control(key,label,options,format));fields.append(group)}

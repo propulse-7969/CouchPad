@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 import logging
+import mimetypes
 from pathlib import Path
 import re
 import time
@@ -15,6 +16,11 @@ from .protocol import decode
 from .session import Session
 
 STATIC = Path(__file__).resolve().parent.parent / 'static'
+# Python reads these from the Windows registry, where other software sometimes maps .js to text/plain;
+# browsers then refuse to run the page's modules. Pin the types the phone app needs.
+for _type, _extension in (('text/javascript', '.js'), ('text/css', '.css'), ('font/woff2', '.woff2'),
+                          ('application/manifest+json', '.webmanifest'), ('image/x-icon', '.ico')):
+    mimetypes.add_type(_type, _extension)
 
 
 def device_name(user_agent: str) -> str:

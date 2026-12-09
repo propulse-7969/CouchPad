@@ -41,6 +41,7 @@ Uninstalling CouchPad leaves the driver installed.
 | typing-extensions | PSF License 2.0 | https://github.com/python/typing_extensions |
 | annotated-types, typing-inspection, annotated-doc | MIT | https://github.com/pydantic |
 | six | MIT | https://github.com/benjaminp/six |
+| Barlow typeface (Jeremy Tribby), in `static/fonts` | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
 
 **pynput (LGPL-3.0):** CouchPad's complete source code and build scripts are public in this
 repository, so anyone can rebuild CouchPad with a modified version of pynput, as the LGPL
