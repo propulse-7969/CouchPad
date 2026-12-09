@@ -75,6 +75,8 @@ export function touchpad(zone, send, haptic = () => {}) {
   }
  }
 
+ // A tap must not take focus from the text field, or the phone keyboard closes while typing.
+ zone.addEventListener('mousedown', e => e.preventDefault());
  zone.addEventListener('pointerdown', e => {
   zone.setPointerCapture(e.pointerId);
   points.set(e.pointerId, {x: e.clientX, y: e.clientY, travel: 0});

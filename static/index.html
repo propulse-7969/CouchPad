@@ -93,19 +93,21 @@
 </main>
 
 <main id="touchpad" class="mode" hidden>
- <div id="trackpad" aria-label="Touchpad: tap to click, two fingers to scroll or right-click"></div>
+ <div id="trackpad" aria-label="Touchpad: tap to click, two fingers to scroll or right-click. Start a touch here and it follows your finger across the whole screen.">
+  <p class="hint" aria-hidden="true"><svg viewBox="0 0 24 24"><circle class="fill" cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8.5"/></svg><strong>Start here</strong><span>Your whole screen is the trackpad!</span></p>
+ </div>
  <div class="zoom-row" role="group" aria-label="Zoom">
   <button type="button" data-zoom="-1" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5"/></svg></button>
   <button type="button" data-zoom="1" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5"/></svg></button>
  </div>
- <form id="keyboard-form" aria-label="Laptop keyboard">
-  <div class="keyboard-compose"><input id="keyboard-text" type="text" placeholder="Type" aria-label="Text to type on laptop" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" enterkeyhint="enter"><button type="button" id="keyboard-clear" aria-label="Clear the phone field" title="Clear"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button type="submit" id="keyboard-send" hidden>Send</button></div>
+ <div id="keyboard-form" role="group" aria-label="Laptop keyboard">
+  <div class="keyboard-compose"><input id="keyboard-text" type="search" placeholder="Type" aria-label="Text to type on laptop" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" enterkeyhint="enter"><button type="button" id="keyboard-clear" aria-label="Clear the phone field" title="Clear"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button type="button" id="keyboard-send" hidden>Send</button></div>
   <div class="keyboard-keys" aria-label="Special keys">
    <button type="button" data-key="escape">Esc</button><button type="button" data-key="tab">Tab</button><button type="button" data-key="space" class="wide">Space</button><button type="button" data-key="backspace" aria-label="Backspace"><svg viewBox="0 0 24 24"><use href="#i-backspace"/></svg></button><button type="button" data-key="enter">Enter</button>
    <span class="arrows"><button type="button" data-key="left" aria-label="Left arrow"><svg viewBox="0 0 24 24" style="rotate:-90deg"><use href="#i-arrow"/></svg></button><button type="button" data-key="up" aria-label="Up arrow"><svg viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button><button type="button" data-key="down" aria-label="Down arrow"><svg viewBox="0 0 24 24" style="rotate:180deg"><use href="#i-arrow"/></svg></button><button type="button" data-key="right" aria-label="Right arrow"><svg viewBox="0 0 24 24" style="rotate:90deg"><use href="#i-arrow"/></svg></button></span>
   </div>
   <small id="keyboard-status" role="status"></small>
- </form>
+ </div>
 </main>
 
 <div id="splash" class="overlay"><div>

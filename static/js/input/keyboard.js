@@ -88,7 +88,15 @@ export function initKeyboard(send, ready) {
   sync();
  });
 
+ // The field is a formless type=search: Chrome on Android reserves room above the keyboard for its
+ // autofill bar on a plain text field, which is left blank in fullscreen. So Enter is handled here
+ // instead of by submitting a form, even mid-composition (special() syncs first).
  input.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+   e.preventDefault();
+   if (live()) special('enter'); else sendDraft();
+   return;
+  }
   if (!live() || e.isComposing || e.keyCode === 229) return;
   const key = KEYS[e.key] ?? (e.key === 'Backspace' && !input.value ? 'backspace' : null);
   if (!key) return; // letters, space and in-field Backspace arrive through the input event
@@ -96,11 +104,7 @@ export function initKeyboard(send, ready) {
   special(key);
  });
 
- // Enter can still submit the form (e.g. a soft keyboard that reports keyCode 229); never reload the page.
- form.addEventListener('submit', e => {
-  e.preventDefault();
-  if (live()) special('enter'); else sendDraft();
- });
+ sendButton.addEventListener('click', sendDraft);
 
  // On-screen keys must not take focus, or the phone keyboard closes on every tap.
  let refocus = false;

@@ -225,7 +225,14 @@ body:not(.online) .band{filter:grayscale(1);opacity:.35}
 
 /* ---------- Touchpad ---------- */
 #touchpad{display:flex;flex-direction:column;padding:14px;gap:12px}
-#trackpad{min-height:100px;padding:16px}
+#trackpad{min-height:100px;padding:16px;container:trackpad/size}
+/* A touch that starts on the pad is captured, so it can carry on across the whole screen. */
+#trackpad .hint{margin:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+#trackpad .hint svg{font-size:30px;color:var(--ink-3);opacity:.6;margin-bottom:2px}
+#trackpad .hint strong{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+#trackpad .hint span{font-size:14px;font-weight:500;color:var(--ink-3)}
+@container trackpad (max-height:110px){#trackpad .hint svg{display:none}}
+@container trackpad (max-height:44px){#trackpad .hint span{display:none}}
 .zoom-row{flex:none;display:flex}
 .zoom-row button{flex:1;min-height:40px;padding:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;border-radius:0}
 .zoom-row svg{font-size:22px}
@@ -234,6 +241,8 @@ body:not(.online) .band{filter:grayscale(1);opacity:.35}
 #keyboard-form{flex:none;display:flex;flex-direction:column;gap:9px}
 .keyboard-compose{display:flex;gap:8px}
 .keyboard-compose input{min-width:0;flex:1;background:var(--key);color:var(--ink);border:2px solid var(--rule);border-radius:var(--radius);padding:9px 14px;font-size:16px;font-weight:500;user-select:text;-webkit-user-select:text;touch-action:manipulation;caret-color:var(--blue)}
+.keyboard-compose input{-webkit-appearance:none;appearance:none}
+.keyboard-compose input::-webkit-search-cancel-button{display:none}
 .keyboard-compose input::placeholder{color:var(--ink-3)}
 .keyboard-compose input:focus{outline:3px solid var(--blue);outline-offset:1px}
 .keyboard-compose button{padding:0;width:48px;display:grid;place-items:center;font-size:20px;color:var(--ink-2)}
@@ -331,15 +340,18 @@ a{color:var(--blue-ink);font-size:14px;font-weight:600;text-underline-offset:3px
  .zoom-row{grid-area:1/2;flex-direction:column-reverse}
  .zoom-row button:first-child{border-radius:0 0 var(--radius) var(--radius)}
  .zoom-row button:last-child{border-radius:var(--radius) var(--radius) 0 0;border-left:2px solid var(--rule);border-bottom:0}
- #keyboard-form{grid-column:1/-1;gap:7px}
+ #keyboard-form{grid-area:2/1/3/-1;gap:7px}
  .keyboard-keys button{min-height:36px}
  .keyboard-compose input{padding:7px 14px}
 }
-/* While typing, the phone keyboard takes half the screen: give what is left to the text field and keys. */
-@media(max-height:520px){
- #touchpad:has(#keyboard-text:focus){grid-template-rows:auto;align-content:start}
- #touchpad:has(#keyboard-text:focus) :is(#trackpad,.zoom-row){display:none}
-}
+/* While typing, the phone keyboard takes half the screen: the zoom keys go, the touchpad shrinks to
+   fill what is left (or goes too, when too little is), and the keys sit right on the phone keyboard. */
+#touchpad{container:touchpad/size}
+#touchpad:has(#keyboard-text:focus){justify-content:flex-end}
+#touchpad:has(#keyboard-text:focus) #trackpad{min-height:0;grid-column:1/-1}
+@media(max-height:520px){#touchpad:has(#keyboard-text:focus) .zoom-row{display:none}}
+/* The keys take ~145px of the height inside the padding: below 200px the touchpad would be a sliver. */
+@container touchpad (max-height:200px){#touchpad:has(#keyboard-text:focus) #trackpad{display:none}}
 /* The splash with the phone keyboard up: shrink the mark and name so the code field stays in view. */
 @media(max-height:440px){
  .hero{width:min(84px,22vmin)}
